@@ -1,6 +1,6 @@
 # SmartElevator-FinalProject roadmap
 
-**Task 1 is under owner review. Tasks 2–13 are pending.** This is the proposed engineering sequence for the [hybrid demonstration](docs/PROJECT_SCOPE.md). The [original assignment roadmap](docs/ROADMAP.md) remains historical evidence. Each gate requires explicit owner approval before proceeding. No milestone grants permission to connect or power hardware.
+**Task 1 is complete and published. [Task 2](docs/SRS.md) is approved and complete. Task 3 awaits explicit authorization. Tasks 4–13 are pending.** This is the proposed engineering sequence for the [hybrid demonstration](docs/PROJECT_SCOPE.md). The [original assignment roadmap](docs/ROADMAP.md) remains historical evidence. Each gate requires explicit owner approval before proceeding. No milestone grants permission to connect or power hardware.
 
 ## Task 1 baseline verification
 
