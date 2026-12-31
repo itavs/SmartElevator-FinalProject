@@ -1,6 +1,12 @@
-# SmartElevator-Ex3
+# SmartElevator-FinalProject
 
-An online destination-dispatch simulator for Assignment 3 (OOP/OOD). The PC simulates the building and passengers. The same C++17 allocator can select elevators on the PC or on a physical ESP32-S3 over Wi-Fi. The [results and conclusion](docs/RESULTS_AND_CONCLUSION.md) compare two policies on a completed cohort and summarize the hardware measurements.
+The goal is to demonstrate one dispatch system serving two simulated cars on the PC and one miniature physical car connected to an ESP32-S3. Four floors are a provisional demonstration layout. The model, controller and hybrid operating mode are planned work.
+
+**Current stage — foundation review.** This independent continuation preserves [SmartElevator-Ex3 at 19efa0e](https://github.com/itavs/SmartElevator-Ex3/tree/19efa0ee68dfa2718145d53a2ee9f0070f0beb7b) and its history. See the [final-project roadmap](ROADMAP.md) and [project scope](docs/PROJECT_SCOPE.md) for milestones, evidence requirements and open decisions.
+
+## Available today
+
+The inherited system runs with simulated cars and passengers. It supports generated and imported requests, local allocation and comparison, and remote ETD via loopback or a physical ESP32-S3. The board has performed real allocation over Wi-Fi. In those runs the PC simulated every car, including its motion and doors. The [EX3 results](docs/RESULTS_AND_CONCLUSION.md) summarize those measurements. The instructions below run this baseline independently of the planned model.
 
 ## Build and run on Windows
 

@@ -1,0 +1,32 @@
+# SmartElevator-FinalProject roadmap
+
+**Task 1 is under owner review. Tasks 2–13 are pending.** This is the proposed engineering sequence for the [hybrid demonstration](docs/PROJECT_SCOPE.md). The [original assignment roadmap](docs/ROADMAP.md) remains historical evidence. Each gate requires explicit owner approval before proceeding. No milestone grants permission to connect or power hardware.
+
+## Task 1 baseline verification
+
+On Windows, fresh Ninja Debug builds with GCC 16.2.0 passed 25 of 25 headless CTest entries and 28 of 28 Qt-enabled entries, with zero failures or skips. The Qt suite includes the headless entries. The remote Qt group reported 16 passes and zero skips using a VirtualBox host-only interface for optional LAN cases. This verifies inherited host behavior at `19efa0e`. No physical hardware was used.
+
+## Hardware-independent work
+
+| Milestone and scope | Depends on | Deliverable | Verification criterion | Owner gate |
+|---|---|---|---|---|
+| 1. Establish the repository foundation | Independent EX3 continuation at `19efa0e` | Scope, roadmap, operating guidance and host regression record | Check remote, inherited tree, links and both fresh host suites. Account for skips and failures. | Accept foundation and authorize requirements work |
+| 2. Define requirements and acceptance criteria | 1 | Hybrid scenarios, safety constraints and measurable acceptance matrix | Map each outcome to observable evidence, including failures and unresolved assumptions | Approve requirements and evidence plan |
+| 3. Design hybrid architecture | 2 | Component diagram, state ownership and timing boundaries | Trace one virtual trip, one physical trip and one communication loss without competing authorities | Approve ownership and deployment direction |
+| 4. Specify execution interfaces and communication | 3 | Mock/real execution contract, telemetry, correlation, timing and recovery design | Walk through stale, duplicate, out-of-order and missing confirmations while preserving the allocation protocol | Approve interfaces and fault semantics |
+| 5. Design and implement the physical-car state machine | 4 | Controller transitions and hardware-independent tests | Verify permitted transitions and inhibited motion on invalid inputs using injected events | Approve controller behavior for mock integration |
+| 6. Build mock adapters and deterministic scenarios | 4–5 | Mock motor, distance, weight and door inputs, limit events and configurable floor map | Replay nominal and fault scenarios with identical event histories and explicit mock provenance | Accept mock evidence |
+| 7. Integrate hybrid simulation | 5–6 | Two simulated cars and one mock-controlled car using one allocator | Reconcile assignments, scheduling, clocks and original trips across both execution paths | Accept mock hybrid execution |
+| 8. Integrate GUI and hardware-state presentation | 7 | Views for source, command, confirmed state and fault status | Check that unavailable readings are visible and animation cannot complete a trip | Approve operator workflow |
+| 9. Verify regressions, integration and faults | 7–8 | Regression and fault matrix with reproducible traces | Recheck inherited modes, interruption, overload, invalid sensing and recovery using mocks | Accept software evidence and authorize model planning |
+
+## Model and hardware work
+
+Mechanical planning can use drawings. Powered tests and physical acceptance require a real model, separate owner authorization and the [safety prerequisites](docs/PROJECT_SCOPE.md#motion-safety-prerequisites).
+
+| Milestone and scope | Depends on | Deliverable | Verification criterion | Owner gate |
+|---|---|---|---|---|
+| 10. Design the physical model and mechanics | 2, 4, 9 | Dimensions, travel envelope, load assumptions, component selection and descent protection design | Review clearances, limits, load retention and power-loss behavior before powered lifting | Approve mechanical design and bounded bench work |
+| 11. Integrate and calibrate hardware | 10 and approved bench safeguards | Wiring, calibrated sensors, controller integration and resource measurements | Confirm safe inhibition, protection against descent, floor sensing, load scaling and timing under controlled conditions | Accept calibration and safety evidence before hybrid motion |
+| 12. Validate end-to-end hybrid operation | 9, 11 | Physical and virtual run records, fault results and acceptance matrix | Match actual confirmations to trips and GUI state. Recheck standalone EX3 modes and resource margins. | Accept physical evidence and residual limitations |
+| 13. Report results and prepare the final demonstration | 12 | Reproducible demonstration guide, results, limitations and evidence index | Rehearse the demonstration and review traceability and privacy of proposed materials | Approve final presentation and separately authorize publication |

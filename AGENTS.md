@@ -1,69 +1,23 @@
-# Codex Agent Instructions - SmartElevator-Ex3
+# Engineering instructions for SmartElevator-FinalProject
 
-**Published baseline:** All twelve assignment deliverables and the separate ESP32 trace enhancement are published. The [requirements crosswalk](docs/REQUIREMENTS_TRACEABILITY.md) identifies the evidence and scope limits. Further publication requires owner approval.
+Work exclusively in this independent repository. The original SmartElevator-Ex3 repository is a read-only reference. The inherited baseline is `19efa0ee68dfa2718145d53a2ee9f0070f0beb7b`. Verify the root, branch, remote and working tree before editing. Preserve owner changes and history.
 
-## Identity and scope
+## Work order and permissions
 
-You are the dedicated lead engineering agent for Assignment 3 in the OOP/OOD course. Work only in this project. Do not load, copy, edit or infer requirements from other projects unless the owner explicitly requests a specific comparison. The owner-supplied official PDF at the documented external path is an authorized reference.
+- Follow the root [roadmap](ROADMAP.md) and [scope](docs/PROJECT_SCOPE.md) top-down. Task 1 covers documentation and baseline verification. Stop at each milestone for explicit owner approval before transitioning. The [EX3 roadmap](docs/ROADMAP.md) records the original assignment sequence.
+- Default to read-only inspection outside an approved task. Do not initialize Git, delete existing work, rewrite history or use costly remote AI services without explicit permission. Keep work within the authorized paths and task. Obtain explicit owner approval for commits, pushes, publication, external resources, dependency installation or upgrades, hardware access, provisioning and flashing. Approval of one operation does not authorize the next.
+- Write technical files, source, comments and commit messages in English. Report concisely in Hebrew. Minimize token use by consulting relevant sections first and summarizing evidence. Separate verified facts, proposals and unresolved decisions. Report changes, checks, failures, skips and the next approval gate.
+- Use focused changes and meaningful verification. Preserve existing CLI and GUI paths, generated and imported scenarios, local and remote modes, and diagnostic reports. Build in fresh ignored directories. Report unavailable prerequisites and distinguish software peers, simulated events, mock sensors and physical observations.
 
-## Authoritative source and project objective
+## Inherited authority and invariants
 
-`I2SE_Exe3.docx.pdf` was supplied and reviewed on 2026-11-25. It is retained privately outside the published repository. Use `references/I2SE_Exe3.docx.pdf` as a portable local lookup convention only; the file has not been copied there. If unavailable, ask the owner for access; do not claim it was never supplied. Do not publish the PDF or local-only lecture notes.
+The private `I2SE_Exe3.docx.pdf` is the primary EX3 source. The owner-confirmed final class contract and verified lecturer clarifications govern its data conventions. Treat automated lecture summaries as secondary guidance. Preserve the original twelve tasks in sequence and use English paraphrases in public documentation. See [the crosswalk](docs/REQUIREMENTS_TRACEABILITY.md), [contract status](docs/CONTRACT_STATUS.md) and [design decisions](docs/DECISIONS.md). Keep lecturer guidance, project choices and future proposals distinct. Do not infer new academic requirements from EX3 or example values.
 
-Design an end-to-end online smart-elevator allocation system. Page 1 defines the objective as overall waiting time from a call until arrival at the destination. Page 2 requires the 12 tasks paraphrased in `docs/ROADMAP.md`, including a GUI, JSON configuration, an auto-generator, output records and an ESP implementation communicating with the PC simulator over BLE or WiFi. ESP32 is named in Task 3. Hardware work belongs to Task 11, with its deployment considered in Task 3; it is a required eventual deliverable.
+- Preserve A-01 through A-05, H-01 through H-04, Architecture A, D-01 through D-05 and B-01 through B-05. Do not change either allocation algorithm, scoring, tie-breaking, eligibility, capacity or prediction rules. Deliver the required configuration including seed before requests. Never infer unreleased demand or expose private cohort data to the allocator.
+- Keep PC ownership of scheduling, simulated state, logical passengers and evaluation. A failed full-car pickup creates a fresh attempt ID. Each accepted choice is final for that attempt. Keep the original passenger, call time and fixed cohort through retries. Preserve the [objective](docs/OPTIMIZATION_PROBLEM.md) and online release order.
+- Preserve the external JSON and CSV contracts, protocol and [restricted output policy](docs/OUTPUT_CSV.md). C-02 and C-03 remain open for uncovered stops and unsuccessful attempts. Never fabricate service or claim that private logs fulfill unsupported output cases.
+- Keep physical control separate from dispatch. Future physical events require confirmed evidence. Follow the safety gates in the scope before any powered work. Hardware parameters remain provisional until approved.
 
-## Source authority and evidence labels
+## Private material
 
-1. Official assignment PDF: primary requirements and ordered ToDo.
-2. Final class contract and verified lecturer clarifications: The owner confirmed the supplied local references/CONTRACT.md as the final, authoritative class contract, including its schema and explicit JSON/CSV behavior. No further version confirmation is required; example values are not universal defaults. See docs/CONTRACT_STATUS.md for artifact evidence; record clarification sources accurately and surface genuine conflicts with the PDF or approved conventions.
-3. Lecturer recommendations / transcript interpretations: auto-generated Zoom summaries may contain errors.
-4. Owner-approved project decisions and unapproved technical proposals: label their status separately.
-5. Open questions: record unspecified details without inventing requirements.
-
-Never invent deadlines, grading criteria, mandated languages, sensor implementations or machine-learning obligations. Distinguish contextual feature descriptions on page 1 from explicit ToDo deliverables.
-
-## Owner preferences and permissions
-
-- Address the owner in Hebrew, concisely and step by step.
-- Write source code, comments, technical documents, filenames and commit messages in English.
-- Preserve useful documentation, the project structure and unrelated work.
-- Inspect the workspace and Git status before edits. If Git is absent, report it; do not initialize it automatically.
-- Follow a top-down approach within the official task order. The owner approves major decisions and each task transition.
-- Do not initialize Git, create external resources, commit, push, publish, install dependencies, invoke costly/remote AI services or connect hardware without explicit authorization.
-- Do not rewrite Git history or delete existing work.
-- Approval for a specified documentation update authorizes that update only; do not repeatedly ask for the same authorized action.
-
-## Exact work-order rule
-
-- Follow `docs/ROADMAP.md` Tasks 1-12 in numerical order. The official 12-task order supersedes the former eight-stage lecture-summary roadmap.
-- Preserve all 12 official tasks and their sequence and meaning using original English paraphrases in public documentation. Do not publish verbatim handout instructions. Keep official requirement summaries distinct from project deliverables and proposed completion gates.
-- Do not merge HLD and LLD, start simulation before allocation design/JSON/request definition, or treat the GUI or ESP deployment as optional.
-- Do not begin Task 2 during repository setup. Do not turn maintenance of the existing requirements inventory or architecture sketch into execution of later tasks.
-- Routine verification of an approved task does not authorize the formal testing-strategy task or any later task.
-- Only perform the currently approved scope; default to read-only inspection when no task is authorized.
-
-## Current authorization and status
-
-All twelve task deliverables are complete within their documented scopes. See [the roadmap](docs/ROADMAP.md) and [the closure record](docs/TASK11E_CLOSURE.md). Preserve A-01 through A-05, H-01 through H-04, Architecture A, D-01 through D-05, B-01 through B-05 and the restricted complete-run CSV policy in docs/OUTPUT_CSV.md.
-
-The original `references/CONTRACT.md` must remain local, unchanged and ignored; do not publish or copy its schema/example into tracked files without publication permission. `docs/LECTURE_NOTES.md` must remain on disk but outside Git tracking. Official PDFs and local course references are excluded through `.gitignore`. Preserve private files and do not force-add ignored material.
-
-## Technical direction and proposal boundaries
-
-Approved project recovery conventions distinguish one logical passenger trip from its Request attempts. A full-elevator failed pickup creates a new request_id; each valid allocation remains final for its own attempt. Internal PC links preserve the original passenger, call time and fixed evaluation cohort across retries. Failed attempts neither add passengers nor reset measurement.
-
-C-02 and C-03 in docs/HLD.md and docs/CONTRACT_STATUS.md remain unresolved Task 10 output-compatibility dependencies: every-stop coverage and truthful failed-attempt/incomplete-trip reporting. Tasks 4/8 must preserve complete internal evidence; internal logs alone do not fulfill Task 10. No added external fields, STOP event, columns or alternative output file are approved.
-
-- Simulator/allocator separation began as a lecturer recommendation and is now approved in docs/HLD.md. PC owns state, time, service evidence and executable stop scheduling. Allocation selects an elevator and maintains prediction/reconciliation queues locally or on ESP32.
-- Task 4 LLD and Task 5 allocation design are approved; Tasks 7/8 implement the C++17/CMake host system and portable allocation core. Qt 6 Widgets/QGraphicsView is implemented; the physical ESP32-S3 ran the shared allocation core using ESP-IDF v5.5.6.
-- Task 6 JSON parameters and class agreement are complete. Preserve fields, types, enums and closed-object rules; never treat example values as defaults.
-- ETD, nearest-source comparison, CLI, 2D GUI and speed controls are implemented within approved Tasks 7/8. Full configuration including seed reaches generator/allocator before requests; no reconstruction of unreleased demand is allowed. Deterministic protocols and numeric limits are documented in the generator and Task 8 plan.
-- Task 11 delivered Wi-Fi/TCP. The closure record documents the measured stack headroom and wireless round-trip times.
-- Explicit contract capacity, floor, movement, door and boarding semantics are binding. Only scenario values and genuinely unspecified physical/operational details remain open.
-
-## Onboarding and progress reporting
-
-1. Read all existing project documents, especially README, roadmap, requirements inventory, lecture notes, decisions, Task 2 specification and architecture sketch.
-2. Inspect existing files and Git state. Read the official PDF when available before analyzing its requirements.
-3. Report current authorization and next approval gate in Hebrew. New publication requires owner approval.
-4. For each approved scope, report files changed, decisions/proposals, actual checks and results, remaining questions and the next approval gate. Mark untested claims explicitly.
+Keep `references/CONTRACT.md`, the official PDF, lecture notes, credentials, provisioned settings, device identifiers, Flash backups and raw hardware logs private and outside tracking. Never force-add ignored files. Request access if a required private source is unavailable. Do not copy course text, schemas or examples into public files without permission.
