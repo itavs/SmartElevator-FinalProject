@@ -1,0 +1,89 @@
+{
+  "meta": {
+    "version": "1.0",
+    "profile": "pending-model",
+    "revision": 1,
+    "mode": "template",
+    "origin": "unresolved",
+    "elevator": null,
+    "calibration": "unverified",
+    "evidenceRef": null,
+    "capabilities": [
+      "drive",
+      "distance",
+      "weight",
+      "door",
+      "lower",
+      "upper",
+      "stop",
+      "retention",
+      "isolation"
+    ]
+  },
+  "geometry": {
+    "origin": null,
+    "positive": null,
+    "floors": null,
+    "start": null,
+    "minMm": null,
+    "maxMm": null,
+    "toleranceMm": null
+  },
+  "drive": {
+    "adapter": null,
+    "motorProfile": null,
+    "driverProfile": null,
+    "mechanism": null,
+    "upSign": null,
+    "speedMmS": null,
+    "accelMmS2": null,
+    "encoder": null,
+    "countsPerMm": null
+  },
+  "sensors": {
+    "distance": null,
+    "distanceCalibration": null,
+    "weight": null,
+    "weightCalibration": null,
+    "kgPerG": null,
+    "door": null,
+    "doorMode": null,
+    "actuator": null,
+    "upper": null,
+    "lower": null,
+    "maxAgeMs": null
+  },
+  "safety": {
+    "inhibits": [
+      "door",
+      "position",
+      "load",
+      "limit",
+      "conflict",
+      "link",
+      "emergency",
+      "reset",
+      "power",
+      "authority"
+    ],
+    "maxLoadG": null,
+    "stopMs": null,
+    "stopMm": null,
+    "holdG": null,
+    "driftMm": null,
+    "holdMs": null,
+    "emergency": null,
+    "retention": null,
+    "isolation": null
+  },
+  "execution": {
+    "protocol": "exec-1",
+    "endpoint": null,
+    "correlation": "session-operation",
+    "telemetryMs": null,
+    "ackMs": null,
+    "linkMs": null,
+    "deployment": null,
+    "bindings": null
+  }
+}

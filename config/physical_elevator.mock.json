@@ -1,0 +1,106 @@
+{
+  "meta": {
+    "version": "1.0",
+    "profile": "synthetic-lift",
+    "revision": 1,
+    "mode": "mock",
+    "origin": "synthetic",
+    "elevator": "MockCar",
+    "calibration": "synthetic",
+    "evidenceRef": null,
+    "capabilities": [
+      "drive",
+      "distance",
+      "weight",
+      "door",
+      "lower",
+      "upper",
+      "stop",
+      "retention",
+      "isolation"
+    ]
+  },
+  "geometry": {
+    "origin": "mock-datum",
+    "positive": "up",
+    "floors": [
+      {
+        "id": 0,
+        "mm": 0
+      },
+      {
+        "id": 1,
+        "mm": 100
+      },
+      {
+        "id": 2,
+        "mm": 200
+      },
+      {
+        "id": 3,
+        "mm": 300
+      }
+    ],
+    "start": 0,
+    "minMm": -50,
+    "maxMm": 400,
+    "toleranceMm": 2
+  },
+  "drive": {
+    "adapter": "mock-drive",
+    "motorProfile": "synthetic-motor",
+    "driverProfile": "synthetic-driver",
+    "mechanism": "mock-lift",
+    "upSign": 1,
+    "speedMmS": 20,
+    "accelMmS2": 40,
+    "encoder": null,
+    "countsPerMm": null
+  },
+  "sensors": {
+    "distance": "mock-distance",
+    "distanceCalibration": "synthetic-linear-mm",
+    "weight": "mock-weight",
+    "weightCalibration": "synthetic-tared-g",
+    "kgPerG": 1,
+    "door": "mock-contact",
+    "doorMode": "manual",
+    "actuator": null,
+    "upper": "mock-upper",
+    "lower": "mock-lower",
+    "maxAgeMs": 50
+  },
+  "safety": {
+    "inhibits": [
+      "door",
+      "position",
+      "load",
+      "limit",
+      "conflict",
+      "link",
+      "emergency",
+      "reset",
+      "power",
+      "authority"
+    ],
+    "maxLoadG": 200,
+    "stopMs": 100,
+    "stopMm": 5,
+    "holdG": 250,
+    "driftMm": 1,
+    "holdMs": 5000,
+    "emergency": "mock-stop",
+    "retention": "mock-restraint",
+    "isolation": "mock-isolation"
+  },
+  "execution": {
+    "protocol": "exec-1",
+    "endpoint": "mock-channel",
+    "correlation": "session-operation",
+    "telemetryMs": 10,
+    "ackMs": 60,
+    "linkMs": 100,
+    "deployment": "mock",
+    "bindings": "synthetic-io"
+  }
+}
