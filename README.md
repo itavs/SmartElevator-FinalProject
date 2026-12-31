@@ -2,7 +2,7 @@
 
 The goal is to demonstrate one dispatch system serving two simulated cars on the PC and one miniature physical car connected to an ESP32-S3. Four floors are a provisional demonstration layout. The model, controller and hybrid operating mode are planned work.
 
-**Tasks 1 and 2 are complete.** The owner approved the [requirements and acceptance criteria](docs/SRS.md). Task 3 awaits explicit authorization. This independent continuation preserves [SmartElevator-Ex3 at 19efa0e](https://github.com/itavs/SmartElevator-Ex3/tree/19efa0ee68dfa2718145d53a2ee9f0070f0beb7b) and its history. See the [final-project roadmap](ROADMAP.md) and [project scope](docs/PROJECT_SCOPE.md) for milestones, evidence requirements and open decisions.
+**Tasks 1 through 3 are complete.** The owner approved the [requirements and acceptance criteria](docs/SRS.md) and the [flexible hybrid architecture](docs/HYBRID_HLD.md). Task 4 awaits explicit owner authorization. This independent continuation preserves [SmartElevator-Ex3 at 19efa0e](https://github.com/itavs/SmartElevator-Ex3/tree/19efa0ee68dfa2718145d53a2ee9f0070f0beb7b) and its history. See the [final-project roadmap](ROADMAP.md) and [project scope](docs/PROJECT_SCOPE.md) for milestones, evidence requirements and open decisions.
 
 ## Available today
 
