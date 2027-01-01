@@ -73,7 +73,7 @@ Config parseMock(const std::string& text) {
             m["calibration"] == "synthetic" && m["evidenceRef"].is_null(), "Only synthetic mock 1.0 is supported");
     Config c{};
     c.name = label(m["profile"]);
-    label(m["elevator"]);
+    c.elevator = label(m["elevator"]);
     auto& p = c.car;
     p.revision = positiveId(m["revision"]);
     shape(d, {"adapter","motorProfile","driverProfile","mechanism","upSign","speedMmS","accelMmS2",
@@ -118,7 +118,8 @@ Config parseMock(const std::string& text) {
     require(a["emergency"] == "mock-stop" && a["retention"] == "mock-restraint" &&
             a["isolation"] == "mock-isolation", "Invalid mock protection");
     p.maximum_g = number(a["maxLoadG"]);
-    require(std::isfinite(p.maximum_g * number(s["kgPerG"])) && number(a["holdG"]) >= p.maximum_g &&
+    c.kg_per_g = number(s["kgPerG"]);
+    require(std::isfinite(p.maximum_g * c.kg_per_g) && number(a["holdG"]) >= p.maximum_g &&
             positiveId(a["stopMs"]) >= c.period && positiveId(a["holdMs"]) >= c.period, "Invalid mock load or duration");
     const double stop = number(a["stopMm"]), drift = number(a["driftMm"], false);
 

@@ -8,6 +8,8 @@ struct Config {
     std::string name;
     Millis period;
     double speed, acceleration;
+    std::string elevator;
+    double kg_per_g{};
 };
 Config parseMock(const std::string& json);
 Config loadMock(const std::string& path);

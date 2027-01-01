@@ -75,8 +75,19 @@ else()
   target_compile_options(pc_config PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+add_library(hybrid_run src/hybrid_run.cpp src/hybrid_car.cpp src/hybrid_trace.cpp)
+target_link_libraries(hybrid_run PUBLIC mock_hardware pc_physics pc_evidence local_allocation scenario_source)
+add_executable(simulate_hybrid tools/simulate_hybrid.cpp)
+target_link_libraries(simulate_hybrid PRIVATE hybrid_run pc_config request_csv)
+
 include(CTest)
 if(BUILD_TESTING)
+  add_executable(hybrid_tests tests/hybrid_tests.cpp)
+  target_link_libraries(hybrid_tests PRIVATE hybrid_run pc_config request_csv)
+  add_test(NAME hybrid_tests COMMAND hybrid_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/examples/hybrid-config.json
+    ${CMAKE_CURRENT_SOURCE_DIR}/config/physical_elevator.mock.json
+    ${CMAKE_CURRENT_SOURCE_DIR}/examples/hybrid-requests.csv)
   add_executable(mock_hardware_tests tests/mock_hardware_tests.cpp)
   target_include_directories(mock_hardware_tests PRIVATE third_party/nlohmann_json)
   target_link_libraries(mock_hardware_tests PRIVATE mock_hardware)
@@ -181,7 +192,7 @@ if(BUILD_TESTING)
     -DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.cmake)
 endif()
-foreach(target IN ITEMS mock_hardware mock_journey mock_hardware_tests physical_controller physical_controller_tests request_csv request_csv_tests simulate_remote remote_run_tests remote_loopback_tests remote_test_peer endpoint_tests remote_allocation allocation_protocol allocation_tcp allocation_peer allocation_transport_server allocation_transport_peer transport_tests pc_output output_csv_tests elevator_domain allocation_values allocation_core allocation_values_tests request_generator generate_requests config_tests generator_tests generator_boundary allocation_tests local_allocation scenario_source allocation_harness allocation_integration_tests pc_simulation_values pc_evidence simulation_values_tests pc_physics physical_simulation_tests pc_run simulate simulation_run_tests incremental_tests snapshot_tests)
+foreach(target IN ITEMS hybrid_run simulate_hybrid hybrid_tests mock_hardware mock_journey mock_hardware_tests physical_controller physical_controller_tests request_csv request_csv_tests simulate_remote remote_run_tests remote_loopback_tests remote_test_peer endpoint_tests remote_allocation allocation_protocol allocation_tcp allocation_peer allocation_transport_server allocation_transport_peer transport_tests pc_output output_csv_tests elevator_domain allocation_values allocation_core allocation_values_tests request_generator generate_requests config_tests generator_tests generator_boundary allocation_tests local_allocation scenario_source allocation_harness allocation_integration_tests pc_simulation_values pc_evidence simulation_values_tests pc_physics physical_simulation_tests pc_run simulate simulation_run_tests incremental_tests snapshot_tests)
   if(TARGET ${target})
     if(MSVC)
       target_compile_options(${target} PRIVATE /W4)

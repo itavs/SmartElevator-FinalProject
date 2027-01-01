@@ -1,0 +1,45 @@
+{
+  "seed": 73129,
+  "building": {
+    "name": "Synthetic Annex",
+    "floors": { "min": 0, "max": 3 },
+    "elevators": [
+      {
+        "id": "MockCar",
+        "floors": { "min": 0, "max": 3 },
+        "initial_floor": 0,
+        "max_weight_kg": 200,
+        "max_persons": 2,
+        "door_open_s": 0.1,
+        "door_close_s": 0.1,
+        "max_speed_floors_per_s": 0.2,
+        "acceleration_floors_per_s2": 0.4,
+        "boarding_time_s": { "mean": 0.2, "std": 0, "min": 0.2 }
+      },
+      {
+        "id": "Pine",
+        "floors": { "min": 0, "max": 3 },
+        "initial_floor": 1,
+        "max_weight_kg": 200,
+        "max_persons": 2,
+        "door_open_s": 0.1,
+        "door_close_s": 0.1,
+        "max_speed_floors_per_s": 0.2,
+        "acceleration_floors_per_s2": 0.4,
+        "boarding_time_s": { "mean": 0.2, "std": 0, "min": 0.2 }
+      },
+      {
+        "id": "Cedar",
+        "floors": { "min": 0, "max": 3 },
+        "initial_floor": 3,
+        "max_weight_kg": 200,
+        "max_persons": 2,
+        "door_open_s": 0.1,
+        "door_close_s": 0.1,
+        "max_speed_floors_per_s": 0.2,
+        "acceleration_floors_per_s2": 0.4,
+        "boarding_time_s": { "mean": 0.2, "std": 0, "min": 0.2 }
+      }
+    ]
+  }
+}

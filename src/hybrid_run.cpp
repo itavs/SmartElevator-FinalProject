@@ -1,0 +1,199 @@
+#include "hybrid_car.hpp"
+#include "smartelevator/allocation_endpoint.hpp"
+#include "smartelevator/scenario_source.hpp"
+
+namespace smartelevator::hybrid {
+namespace {
+using namespace detail;
+constexpr std::size_t attempts = 256;
+
+struct Session {
+    const SimulationConfig& cfg;
+    const std::vector<Request>& originals;
+    RunSettings settings;
+    AllocationEndpoint& endpoint;
+    Report out{};
+    MockCar mock;
+    SimulationEngine engine;
+    ScenarioSource source{attempts};
+    std::set<std::string> reserved;
+    using Token = std::pair<std::string, std::uint64_t>;
+    std::map<std::size_t, std::string> pending;
+    std::map<std::size_t, std::set<Token>> spent;
+    std::uint64_t serial = 0, physical_id = 0;
+
+    Session(const SimulationConfig& c, const physical::mock::Config& m, const std::vector<Request>& rows,
+            AllocationEndpoint& ep, Script script, double weight)
+        : cfg(c), originals(rows), settings{weight, 16384, attempts, attempts*2, seconds(horizon)},
+          endpoint(ep), mock(c, m, compatible(c,m,weight), script, out) {
+        take(source.load(rows, cfg));
+        auto virtuals = cfg;
+        auto& cars = virtuals.building.elevators;
+        cars.erase(std::remove_if(cars.begin(), cars.end(), [&](const auto& e){return e.id == m.elevator;}),
+                   cars.end());
+        take(engine.initialize(virtuals, settings));
+        take(out.registry.initialize(source.originalCohort(), cfg, settings));
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            const auto& r = rows[i];
+            require(r.time_ms < horizon && r.request_id.size() <= 256, "Hybrid input limit exceeded");
+            reserved.insert(r.request_id);
+            bool feasible = false;
+            for (const auto& e : cfg.building.elevators) {
+                if (!e.floors.contains(r.src) || !e.floors.contains(r.dst)) continue;
+                feasible |= weight <= e.max_weight_kg;
+                const double service = take(serviceDuration(out.registry.trips()[i].latent, e.boarding_time_s));
+                require(service <= settings.max_time_s && (service == 0 ||
+                    service + settings.max_time_s > settings.max_time_s), "Unsupported service duration");
+            }
+            if (!feasible) out.registry.markInfeasible(i);
+        }
+        take(endpoint.configure(cfg, {}));
+        require(endpoint.ready(), "Local endpoint not ready");
+        capture({}, false);
+    }
+
+    void capture(const std::string& id, bool post) {
+        Capture batch{id, post, mock.acquired(), {}};
+        for (const auto& e : cfg.building.elevators)
+            batch.states.push_back(e.id == out.mock_plan.elevator_id ? mock.observe(engine.now()) :
+                                   take(engine.observe(e.id)));
+        take(endpoint.observations(batch.states));
+        out.captures.push_back(std::move(batch));
+    }
+
+    void record(EventKind kind, std::size_t i, const std::string& id, const std::string& car = {}) {
+        take(out.journal.record({kind,engine.now(),engine.now(),0,i,id,car,originals[i].src}));
+    }
+
+    void create(const OnlineRequest& r, std::size_t i) {
+        take(out.registry.addAttempt(r, i, attempts));
+        record(EventKind::request_created, i, r.request_id);
+    }
+
+    void allocate(const OnlineRequest& r, std::size_t i) {
+        record(EventKind::request_released, i, r.request_id);
+        take(out.registry.release(r.request_id));
+        const auto& trip = out.registry.trips()[i];
+        if (trip.infeasible) return record(EventKind::infeasible_trip, i, r.request_id);
+        capture(r.request_id, false);
+        take(endpoint.submit(r));
+        auto reply = take(endpoint.sample()).completion;
+        require(reply && reply->kind == EndpointKind::response && reply->response &&
+                reply->response->request_id == r.request_id, "Missing or mismatched allocation");
+        const auto& car = reply->response->elevator_id;
+        const auto& cars = cfg.building.elevators;
+        const auto it = std::find_if(cars.begin(), cars.end(), [&](const auto& e){ return e.id == car; });
+        require(it != cars.end() && it->floors.contains(r.src) && it->floors.contains(r.dst),
+                "Invalid response elevator");
+        record(EventKind::allocation_computed, i, r.request_id);
+        record(EventKind::response_received, i, r.request_id, car);
+        take(out.registry.assign(*reply->response));
+        const auto service = take(serviceDuration(trip.latent, it->boarding_time_s));
+        const bool synthetic = car == out.mock_plan.elevator_id;
+        auto plan = take(ServiceScheduler::append(synthetic ? out.mock_plan : take(engine.plan(car)),
+                                                  i, r, trip.weight_kg, service));
+        if (synthetic) {
+            ++plan.revision;
+            out.mock_plan = std::move(plan);
+        } else take(engine.accept(plan));
+        record(EventKind::plan_accepted, i, r.request_id, car);
+        capture(r.request_id, true);
+    }
+
+    void apply(RecordedEvent fact) {
+        fact.physical_id = ++physical_id; // One evidence sequence across both execution paths.
+        take(out.journal.record(fact));
+        take(out.registry.apply(fact));
+        if (fact.kind != EventKind::pickup_failed) return;
+        const auto i = *fact.trip;
+        std::string id;
+        do { id = "Retry" + std::to_string(++serial); } while (!reserved.insert(id).second);
+        create({id,engine.now(),originals[i].src,originals[i].dst}, i);
+        pending.emplace(i, id);
+    }
+
+    bool retry() {
+        for (auto it = pending.begin(); it != pending.end(); ++it) {
+            const auto i = it->first;
+            const auto& r = out.registry.attempts().at(it->second).request;
+            bool fresh = false;
+            for (const auto& e : cfg.building.elevators) {
+                if (!e.floors.contains(r.src) || !e.floors.contains(r.dst)) continue;
+                const bool synthetic = e.id == out.mock_plan.elevator_id;
+                const auto kg = settings.passenger_weight_kg;
+                if (synthetic ? mock.canBoard(kg) : engine.canBoard(e.id, kg))
+                    fresh |= spent[i].emplace(e.id, synthetic ? mock.epoch() : engine.capacityEpoch(e.id)).second;
+            }
+            if (fresh) {
+                pending.erase(it);
+                allocate(r, i);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void execute() {
+        for (;;) {
+            const double now = engine.now();
+            // Watchdogs inhibit first. Commit simultaneous physical evidence in source order.
+            std::vector<RecordedEvent> facts;
+            if (now == mock.next()) facts = mock.tick();
+            while (engine.nextEventTime() == now) apply(take(engine.step()));
+            for (const auto& f : facts) apply(f);
+            require(now < seconds(horizon), "Hybrid clock limit reached");
+            mock.startHead(now);
+            const auto i = source.releasedCount();
+            const double release = i < originals.size() ? seconds(originals[i].time_ms) : seconds(horizon);
+            if (release == now) {
+                auto r = take(source.releaseNext(originals[i].time_ms));
+                require(r.has_value(), "Missing original release");
+                create(*r, i);
+                allocate(*r, i);
+                continue;
+            }
+            if (retry()) continue;
+            const auto next = engine.nextEventTime();
+            if (!next && out.mock_plan.work.empty() && i == originals.size()) break;
+            take(engine.advanceTo(std::min({next.value_or(seconds(horizon)), mock.next(), release})));
+        }
+        take(endpoint.close());
+        const auto& trips = out.registry.trips();
+        out.complete = std::all_of(trips.begin(), trips.end(), [](const auto& t){return t.exit_s.has_value();});
+        out.reason = out.complete ? "All passengers exited" : "No further eligible progress";
+    }
+};
+} // namespace
+
+Result<Report> run(SimulationConfig cfg, const physical::mock::Config& m, const std::vector<Request>& rows,
+                   AllocationPolicy policy, Script script, double weight) {
+    try {
+        auto sort = [](Floors& f){ if (!f.range) std::sort(f.values.begin(), f.values.end()); };
+        sort(cfg.building.floors);
+        for (auto& e : cfg.building.elevators) {
+            sort(e.floors);
+            require(e.id.size() <= 256, "Hybrid elevator ID exceeds 256 bytes");
+        }
+        take(validateConfiguration(cfg));
+        LocalEndpoint endpoint(policy, CoreLimits{3, attempts*2, attempts, 16*1024*1024, 1000000});
+        Session session(cfg, m, rows, endpoint, script, weight);
+        auto& report = session.out;
+        try {
+            session.execute();
+        } catch (const Error& err) {
+            session.mock.interrupt(session.engine.now());
+            endpoint.stop();
+            report.reason = err.message;
+        }
+        const auto now = report.end_s = session.engine.now();
+        if (!report.complete)
+            take(report.journal.record({EventKind::run_incomplete,now,now,0,std::nullopt,"","",0}));
+        report.evaluation = take(Evaluator::evaluate(report.registry, report.journal, now, report.complete));
+        return std::move(report);
+    } catch (const Error& err) {
+        return err;
+    } catch (const std::bad_alloc&) {
+        return Error{ErrorCode::resource_limit, "Hybrid storage unavailable"};
+    }
+}
+} // namespace smartelevator::hybrid
