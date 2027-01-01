@@ -93,7 +93,7 @@ QString stops(const ElevatorDisplay& car) {
     for(std::size_t i=0;i<std::min<std::size_t>(3,car.stop_preview.size());++i)
         preview<<QString::number(car.stop_preview[i]);
     if(car.remaining_stops>3)preview<<"…";
-    return QString("%1 stops   %2").arg(car.remaining_stops).arg(preview.join(" › "));
+    return QString(car.remaining_stops==1 ? "%1 stop   %2" : "%1 stops   %2").arg(car.remaining_stops).arg(preview.join(" › "));
 }
 }
 
@@ -128,6 +128,7 @@ void BuildingView::layoutScene(){
 }
 void BuildingView::clear(){
     frame_.reset();
+    mock_.clear();
     resetTransform();
     layoutScene();
     viewport()->update();
@@ -137,6 +138,14 @@ void BuildingView::present(const PresentationFrame& frame){
     frame_=frame;
     if(changedFleet)layoutScene();
     viewport()->update();
+}
+
+void BuildingView::presentHybrid(const PresentationFrame& frame, const std::string& mock,
+                                 QString motion, bool available) {
+    mock_ = mock;
+    motion_ = motion;
+    available_ = available;
+    present(frame);
 }
 
 void BuildingView::drawBackground(QPainter* painter,const QRectF& exposed){
@@ -180,13 +189,21 @@ void BuildingView::drawBackground(QPainter* painter,const QRectF& exposed){
         QString phase=phaseName(car.physical.phase);
         if(car.motion && car.physical.phase==PhysicalPhase::moving)
             phase=car.motion->to>car.motion->from?"▲  Moving up":"▼  Moving down";
-        label(p,textBox(24,17),phase,ink,11);
+        const bool synthetic = car.id == mock_;
+        if (!mock_.empty()) phase = synthetic ? "MOCK  /  " + motion_ : "VIRTUAL  /  " + phase;
+        label(p,textBox(24,17),phase,synthetic && !available_ ? QColor("#ffb383") : ink,11);
         const double cabinWidth=std::clamp(lane*0.43,88.0,138.0);
         const double shaft=cabinWidth*0.5+15;
         box(p,{x-shaft,topFloor-32,2*shaft,lastY-topFloor+64},QColor("#0a131c"),grid,4);
         p.setPen(QPen(QColor("#41525f"),1));
         for(double rail:{x-shaft+6,x+shaft-6})
             p.drawLine(QPointF(rail,topFloor-18),QPointF(rail,lastY+18));
+        if (synthetic && !available_) {
+            label(p,textBox((lastY+topFloor)/2-15,30),"UNAVAILABLE",QColor("#ffb383"),12,Qt::AlignCenter,true);
+            label(p,textBox(lastY+34,24),"Position unknown",ink,12);
+            label(p,textBox(lastY+68,18),stops(car),accent,11);
+            continue;
+        }
         const double yCar=floorY(presentationPosition(car,time));
         p.setPen(QPen(QColor("#586a75"),1));
         for(double cable:{x-3,x+3})
@@ -221,6 +238,10 @@ bool BuildingView::viewportEvent(QEvent* event){
         const auto index=static_cast<int>(std::floor((mapToScene(help->pos()).x()-gutter)/lane));
         if(index>=0 && static_cast<std::size_t>(index)<s.elevators.size()){
             const auto& car=s.elevators[index];
+            if (car.id == mock_) {
+                QToolTip::showText(help->globalPos(),QString::fromStdString(car.id)+" · Synthetic mock\n"+motion_,viewport());
+                return true;
+            }
             QToolTip::showText(help->globalPos(),QString("%1 · Service floors %2\n%3\nDrag to pan · Ctrl + wheel to zoom")
                 .arg(QString::fromStdString(car.id),QString::fromStdString(car.service_floors),stops(car)),viewport());
             return true;

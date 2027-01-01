@@ -1,5 +1,6 @@
 #pragma once
 #include "smartelevator/hybrid_run.hpp"
+#include "smartelevator/hybrid_view.hpp"
 
 namespace smartelevator::hybrid::detail {
 constexpr physical::Millis horizon = 3600000;
@@ -23,6 +24,7 @@ class MockCar {
     void startHead(double now);
     std::vector<RecordedEvent> tick();
     ElevatorState observe(double now) const;
+    ElevatorDisplay display(double now, View&) const;
     bool canBoard(double kg) const;
     std::uint64_t epoch() const { return exits_; }
     physical::Millis acquired() const { return reading().acquired_ms; }
@@ -55,5 +57,6 @@ class MockCar {
     std::string onboard_;
     bool entering_ = false;
     Floor resting_;
+    std::optional<physical::Observation> last_valid_;
 };
 } // namespace smartelevator::hybrid::detail

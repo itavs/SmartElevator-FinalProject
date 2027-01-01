@@ -5,7 +5,8 @@
 #include "simulation_engine.hpp"
 
 namespace smartelevator::hybrid {
-enum class Script { normal, duplicate, missing, stale, link_loss, emergency, missing_exit, contradictory };
+struct Observer;
+enum class Script { normal, duplicate, missing, stale, link_loss, emergency, missing_exit, contradictory, invalid_position };
 
 struct Capture {
     std::string attempt;
@@ -37,7 +38,8 @@ struct Report {
 // Accept validated host and mock loader values. No transport or hardware activation.
 Result<Report> run(SimulationConfig building, const physical::mock::Config& profile,
                    const std::vector<Request>& originals, AllocationPolicy policy,
-                   Script script = Script::normal, double weight_kg = 70);
+                   Script script = Script::normal, double weight_kg = 70,
+                   Observer* observer = nullptr);
 std::string describe(const Report&, const SimulationConfig&, const physical::mock::Config&,
                      AllocationPolicy, bool trace);
 } // namespace smartelevator::hybrid

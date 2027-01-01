@@ -1,4 +1,6 @@
 #include "main_window.hpp"
+#include "hybrid_pane.hpp"
+#include <QStackedWidget>
 #include "trace_window.hpp"
 #include <QApplication>
 #include <QDir>
@@ -162,9 +164,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent),worker_(new Simulati
     auto* root=new QWidget(this);
     root->setObjectName("dashboard");
     setCentralWidget(root);
-    auto* layout=new QVBoxLayout(root);
-    layout->setContentsMargins(14,10,14,10);
-    layout->setSpacing(7);
+    auto* outer=new QVBoxLayout(root);
+    outer->setContentsMargins(14,10,14,10);
+    outer->setSpacing(7);
     auto* header=new QHBoxLayout;
     auto* mark=caption("↕","mark");
     mark->setAlignment(Qt::AlignCenter);
@@ -173,10 +175,30 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent),worker_(new Simulati
     header->addWidget(caption("SmartElevator","brand"));
     header->addWidget(caption("Simulation console","subtle"));
     header->addStretch();
+    execution_=new QComboBox;
+    execution_->setObjectName("executionMode");
+    execution_->addItems({"Standalone · Virtual fleet","Hybrid Mock · Synthetic fleet"});
+    header->addWidget(execution_);
     status_=caption("Ready","runStatus");
     status_->setWordWrap(true);
     header->addWidget(status_);
-    layout->addLayout(header);
+    outer->addLayout(header);
+    auto* pages = new QStackedWidget;
+    outer->addWidget(pages,1);
+    auto* standalone = new QWidget;
+    pages->addWidget(standalone);
+    hybrid_ = new HybridPane;
+    pages->addWidget(hybrid_);
+    connect(execution_,&QComboBox::currentIndexChanged,this,[this,pages](int i){
+        pages->setCurrentIndex(i);
+        status_->setVisible(i==0);
+    });
+    connect(hybrid_,&HybridPane::runningChanged,this,[this](bool running){
+        execution_->setEnabled(!running && !active_);
+    });
+    auto* layout = new QVBoxLayout(standalone);
+    layout->setContentsMargins(0,0,0,0);
+    layout->setSpacing(7);
 
     auto* toolbar=new QWidget;
     toolbar->setObjectName("toolbar");
@@ -401,6 +423,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent),worker_(new Simulati
     updateControls(false);
 }
 MainWindow::~MainWindow(){
+    hybrid_->shutdown();
     interruptTrace();
     if(trace_window_)trace_window_->finishNow();
     thread_.requestInterruption();
@@ -424,6 +447,7 @@ void MainWindow::closeEvent(QCloseEvent* event){
         return;
     }
     if(trace_window_)trace_window_->hide();
+    hybrid_->shutdown();
     QMainWindow::closeEvent(event);
 }
 void MainWindow::finishTrace(const QString& status,std::shared_ptr<const RunResult> result){
@@ -513,6 +537,7 @@ void MainWindow::updateStartButton(){
 }
 void MainWindow::updateControls(bool active){
     active_=active;
+    execution_->setEnabled(!active && !hybrid_->running());
     const int selection=policy_->currentIndex();
     updateStartButton();
     pause_->setEnabled(active);

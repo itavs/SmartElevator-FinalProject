@@ -15,6 +15,7 @@
 
 namespace smartelevator {
 class PolicyPane;
+class HybridPane;
 class TraceWindow;
 class MainWindow final : public QMainWindow {
 public:
@@ -55,6 +56,8 @@ private:
     QLineEdit *path_,*horizon_,*private_ipv4_,*csv_path_;
     QSpinBox *count_,*remote_port_;
     QDoubleSpinBox* weight_;
+    QComboBox* execution_;
+    HybridPane* hybrid_;
     QComboBox *policy_,*speed_,*journal_policy_,*source_;
     QPushButton *start_,*pause_,*resume_,*step_,*stop_;
     QWidget *network_,*lan_,*settings_,*csv_fields_;

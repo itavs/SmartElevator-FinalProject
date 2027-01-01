@@ -62,6 +62,8 @@ MockCar::MockCar(const SimulationConfig& c, const mock::Config& m, const Elevato
 Transition MockCar::feed(const Event& event) {
     auto t = controller_.process(now_, event);
     devices_.apply(t);
+    if (t.outcome == Outcome::accepted && std::holds_alternative<Observation>(event))
+        last_valid_ = controller_.observation();
     if (t.before != t.after || t.outcome != Outcome::accepted) {
         const auto* sample = std::get_if<Observation>(&event);
         report_.controller.push_back({t, plan_.work.empty() ? "" : plan_.work.front().request.request_id,
@@ -118,6 +120,7 @@ mock::Step MockCar::stimulus() const {
     if (state == State::moving) {
         if (script_ == Script::emergency) return {I::emergency};
         if (script_ == Script::missing) return {I::missing};
+        if (script_ == Script::invalid_position) return {I::invalid_range};
         if (script_ == Script::contradictory) return {I::contradictory};
         if (script_ == Script::stale) return {I::stale};
         if (script_ == Script::link_loss) return {I::no_link_progress};
@@ -229,5 +232,40 @@ ElevatorState MockCar::observe(double now) const {
     ElevatorState state{spec_.id, now, floor, {}, onboard_.empty() ? 0u : 1u, s.load_g.value * cfg_.kg_per_g};
     for (const auto& v : plan_.work) state.queue.push_back(target(v));
     return state;
+}
+ElevatorDisplay MockCar::display(double now, View& view) const {
+    view.mock_id = spec_.id;
+    view.state = controller_.state();
+    view.fault = controller_.lastFault();
+    view.faults = controller_.faultCount();
+    view.work = controller_.incomplete();
+    view.current = controller_.observation();
+    view.last_valid = last_valid_;
+    view.secured = controller_.secured();
+    if (view.faults && !report_.controller.empty()) view.rejected = report_.controller.back().reading;
+    for (auto i = report_.controller.rbegin(); i != report_.controller.rend(); ++i) {
+        if (i->transition.action == Action::none) continue;
+        view.last_action = i->transition.action;
+        view.action_ms = i->transition.time_ms;
+        break;
+    }
+    ElevatorDisplay car{};
+    car.id = spec_.id;
+    car.max_persons = spec_.max_persons;
+    car.max_weight_kg = spec_.max_weight_kg;
+    car.remaining_stops = plan_.work.size();
+    for (const auto& v : plan_.work) car.stop_preview.push_back(target(v));
+    if (view.current) {
+        const auto state = observe(now);
+        const auto& s = *view.current;
+        const auto& origin = cfg_.car.landings.front();
+        car.reported_floor = state.floor;
+        car.physical = {static_cast<double>(origin.floor) +
+                        (s.position_mm.value - origin.height_mm) * spec_.max_speed_floors_per_s / cfg_.speed,
+                        s.motion.value != Motion::rest ? PhysicalPhase::moving :
+                        s.door.value == Door::open ? PhysicalPhase::service_begin : PhysicalPhase::idle,
+                        static_cast<std::size_t>(*state.persons), *state.load_kg, entering_};
+    }
+    return car;
 }
 } // namespace smartelevator::hybrid::detail

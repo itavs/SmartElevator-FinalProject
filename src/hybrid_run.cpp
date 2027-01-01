@@ -133,7 +133,50 @@ struct Session {
         return false;
     }
 
-    void execute() {
+    View snapshot(bool terminal) const {
+        View v;
+        auto& g = v.fleet;
+        g.virtual_time_s = engine.now();
+        g.terminal = terminal;
+        g.status = !terminal ? "Running" : out.complete ? "Completed" : "Incomplete";
+        g.reason = out.reason;
+        g.building_name = cfg.building.name;
+        const auto& floors = cfg.building.floors;
+        g.min_floor = floors.at(0);
+        g.max_floor = floors.at(floors.size()-1);
+        const auto count = std::min<std::uint64_t>(32, floors.size());
+        for (std::uint64_t i = 0; i < count; ++i)
+            g.floor_labels.push_back(floors.at(count == 1 ? 0 : i*(floors.size()-1)/(count-1)));
+        for (const auto& e : cfg.building.elevators) {
+            const bool synthetic = e.id == out.mock_plan.elevator_id;
+            g.elevators.push_back(synthetic ? mock.display(engine.now(), v) : take(engine.display(e.id, attempts*2)));
+            const auto& plan = synthetic ? out.mock_plan : take(engine.plan(e.id));
+            v.heads.push_back(plan.work.empty() ? "" : plan.work.front().request.request_id +
+                              (plan.work.front().pickup ? " pickup" : " destination"));
+        }
+        g.evaluation = terminal ? out.evaluation :
+            take(Evaluator::evaluate(out.registry, out.journal, engine.now(), false));
+        g.released_originals = source.releasedCount();
+        g.attempts = out.registry.attempts().size();
+        for (const auto& trip : out.registry.trips()) if (trip.exit_s) ++v.exited;
+        const auto& records = out.journal.records();
+        g.journal_size = records.size();
+        for (const auto& f : records) {
+            if (f.kind != EventKind::request_created) continue;
+            const auto& a = out.registry.attempts().at(f.attempt_id);
+            const auto& trip = out.registry.trips()[a.trip];
+            v.riders.push_back({trip.original.request_id,a,trip.infeasible});
+        }
+        for (auto i = records.rbegin(); i != records.rend(); ++i) {
+            if (i->kind != EventKind::response_received) continue;
+            const auto& r = out.registry.attempts().at(i->attempt_id).request;
+            g.last_assignment = DisplayAssignment{r.request_id,i->elevator_id,r.src,r.dst};
+            break;
+        }
+        return v;
+    }
+
+    void execute(Observer* observer) {
         for (;;) {
             const double now = engine.now();
             // Watchdogs inhibit first. Commit simultaneous physical evidence in source order.
@@ -155,7 +198,12 @@ struct Session {
             if (retry()) continue;
             const auto next = engine.nextEventTime();
             if (!next && out.mock_plan.work.empty() && i == originals.size()) break;
-            take(engine.advanceTo(std::min({next.value_or(seconds(horizon)), mock.next(), release})));
+            const auto boundary = std::min({next.value_or(seconds(horizon)), mock.next(), release});
+            if (observer) {
+                if (observer->wantsFrame(now)) observer->publish(snapshot(false));
+                require(observer->proceed(boundary), "Stopped by operator");
+            }
+            take(engine.advanceTo(boundary));
         }
         take(endpoint.close());
         const auto& trips = out.registry.trips();
@@ -166,7 +214,7 @@ struct Session {
 } // namespace
 
 Result<Report> run(SimulationConfig cfg, const physical::mock::Config& m, const std::vector<Request>& rows,
-                   AllocationPolicy policy, Script script, double weight) {
+                   AllocationPolicy policy, Script script, double weight, Observer* observer) {
     try {
         auto sort = [](Floors& f){ if (!f.range) std::sort(f.values.begin(), f.values.end()); };
         sort(cfg.building.floors);
@@ -179,7 +227,7 @@ Result<Report> run(SimulationConfig cfg, const physical::mock::Config& m, const 
         Session session(cfg, m, rows, endpoint, script, weight);
         auto& report = session.out;
         try {
-            session.execute();
+            session.execute(observer);
         } catch (const Error& err) {
             session.mock.interrupt(session.engine.now());
             endpoint.stop();
@@ -189,6 +237,7 @@ Result<Report> run(SimulationConfig cfg, const physical::mock::Config& m, const 
         if (!report.complete)
             take(report.journal.record({EventKind::run_incomplete,now,now,0,std::nullopt,"","",0}));
         report.evaluation = take(Evaluator::evaluate(report.registry, report.journal, now, report.complete));
+        if (observer) observer->publish(session.snapshot(true));
         return std::move(report);
     } catch (const Error& err) {
         return err;
