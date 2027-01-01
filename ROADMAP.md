@@ -20,13 +20,24 @@ On Windows, fresh Ninja Debug builds with GCC 16.2.0 passed 25 of 25 headless CT
 | 8. Integrate GUI and hardware-state presentation | 7 | Views for source, command, confirmed state and fault status | Check that unavailable readings are visible and animation cannot complete a trip | Approve operator workflow |
 | 9. Verify regressions, integration and faults | 7–8 | Regression and fault matrix with reproducible traces | Recheck inherited modes, interruption, overload, invalid sensing and recovery using mocks | Software evidence accepted. Mechanical planning requires separate approval. |
 
-## Model and hardware work
+## Task 10 — Hardware preparation and deferred mechanical design
 
-Mechanical planning can use drawings. Powered tests and physical acceptance require a real model, separate owner authorization and the [safety prerequisites](docs/PROJECT_SCOPE.md#motion-safety-prerequisites).
+Task 10A records the native ESP-IDF direction. See the [hardware baseline](docs/HARDWARE_BASELINE.md), [compile review](docs/TASK10A_NATIVE_ESP_IDF_REVIEW.md), [SRS impact](docs/HARDWARE_REQUIREMENTS_IMPACT.md) and [integration plan](docs/PRE_MECHANICAL_INTEGRATION_PLAN.md). No physical work is authorized. Every later gate requires separate approval. Bench work requires the [safety prerequisites](docs/PROJECT_SCOPE.md#motion-safety-prerequisites) appropriate to the proposed test. No powered lifting precedes mechanical and independent protection review.
 
 | Milestone and scope | Depends on | Deliverable | Verification criterion | Owner gate |
 |---|---|---|---|---|
-| 10. Design the physical model and mechanics | 2, 4, 9 | Dimensions, travel envelope, load assumptions, component selection and descent protection design | Review clearances, limits, load retention and power-loss behavior before powered lifting | Approve mechanical design and bounded bench work |
+| 10A. Hardware baseline and architecture review | 2, 4, 9 | Reference mapping, native architecture, impact and capacity review | Trace assumptions and distinguish compile evidence from device behavior | Approved and complete |
+| 10B. Hardware profiles, GPIO and electrical planning | 10A | Proposed profiles and electrical plan | Check pin conflicts, supply budgets and safe defaults | Approve profiles and scope |
+| 10C. Native ESP-IDF adapters and diagnostics | 10B | Isolated adapters and diagnostics | Check error handling, link coverage and disabled outputs | Review before bench access |
+| 10D. Individual component bench verification | 10C and approved safeguards | Component records | Verify individual responses and failures without suspended loads | Review bench evidence |
+| 10E. Integrated ESP32 resource and timing verification | 10D | Combined workload measurements | Check timing, memory and fault margins | Review deployment feasibility |
+| 10F. PC and controller communication integration | 10E | Correlated execution and observation path | Check loss, replay, recovery and protocol separation | Accept communication evidence |
+| 10G. Mechanical design and final configuration | 10F | Geometry, transmission, loads, protection and configuration | Review clearances, retention, isolation and power loss | Approve mechanical design separately |
+
+## Integrated hardware and acceptance
+
+| Milestone and scope | Depends on | Deliverable | Verification criterion | Owner gate |
+|---|---|---|---|---|
 | 11. Integrate and calibrate hardware | 10 and approved bench safeguards | Wiring, calibrated sensors, controller integration and resource measurements | Confirm safe inhibition, protection against descent, floor sensing, load scaling and timing under controlled conditions | Accept calibration and safety evidence before hybrid motion |
 | 12. Validate end-to-end hybrid operation | 9, 11 | Physical and virtual run records, fault results and acceptance matrix | Match actual confirmations to trips and GUI state. Recheck standalone EX3 modes and resource margins. | Accept physical evidence and residual limitations |
 | 13. Report results and prepare the final demonstration | 12 | Reproducible demonstration guide, results, limitations and evidence index | Rehearse the demonstration and review traceability and privacy of proposed materials | Approve final presentation and separately authorize publication |

@@ -1,8 +1,14 @@
 # SmartElevator-FinalProject
 
-The goal is to demonstrate one dispatch system serving two simulated cars on the PC and one miniature physical car connected to an ESP32-S3. Four floors are a provisional demonstration layout. The headless hybrid demonstration combines two virtual cars with a controller running on synthetic hardware. The miniature physical model remains planned work.
+The goal is to demonstrate one dispatch system serving two simulated cars on the PC and one miniature physical car connected to an ESP32-S3. The mock regression fixture retains four floors. The provisional physical envelope has five floors (0–4), 100–150 mm spacing and 400–600 mm total travel. The headless hybrid demonstration combines two virtual cars with a controller running on synthetic hardware. The miniature physical model remains planned work.
 
 **Tasks 1 through 9 are complete.** The owner approved the [requirements and acceptance criteria](docs/SRS.md) and the [flexible hybrid architecture](docs/HYBRID_HLD.md). The [Task 4 execution interfaces and configuration](docs/HYBRID_INTERFACES.md) are approved as a flexible specification foundation. [Task 5](docs/PHYSICAL_CONTROLLER.md) is approved and complete for the hardware-independent controller. [Task 6](docs/MOCK_HARDWARE.md) is approved and complete for mock hardware and deterministic single-car scenarios. [Task 7](docs/HYBRID_INTEGRATION.md) is approved and complete for headless hybrid mock execution. [Task 8](docs/HYBRID_GUI.md) is approved and complete for the hybrid mock GUI. Task 9 is complete for [software verification](docs/SOFTWARE_VERIFICATION.md). The [physical readiness assessment](docs/PHYSICAL_READINESS.md) records the outstanding hardware gates. Hardware operation remains unauthorized. This independent continuation preserves [SmartElevator-Ex3 at 19efa0e](https://github.com/itavs/SmartElevator-Ex3/tree/19efa0ee68dfa2718145d53a2ee9f0070f0beb7b) and its history. See the [final-project roadmap](ROADMAP.md) and [project scope](docs/PROJECT_SCOPE.md) for milestones, evidence requirements and open decisions.
+
+## Task 10A hardware review
+
+Task 10A is approved and complete. The [hardware baseline](docs/HARDWARE_BASELINE.md) preserves the reference connections and distinguishes candidate components from qualified hardware. The [native ESP-IDF review](docs/TASK10A_NATIVE_ESP_IDF_REVIEW.md) records isolated compile results. The [requirements impact assessment](docs/HARDWARE_REQUIREMENTS_IMPACT.md) and [pre-mechanical integration plan](docs/PRE_MECHANICAL_INTEGRATION_PLAN.md) define remaining gates.
+
+ESP-IDF v5.5.6 with C++17 and FreeRTOS remains the only firmware platform. The Arduino prototypes serve as references only. No actuator integration or mechanical design has started. Task 10B requires separate owner authorization.
 
 ## Available today
 
