@@ -1,6 +1,7 @@
 #include "smartelevator/config.hpp"
 #include "smartelevator/hybrid_run.hpp"
 #include "smartelevator/request_csv.hpp"
+#include "smartelevator/hybrid_view.hpp"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -257,6 +258,96 @@ void profiles(SimulationConfig c, Profile m) {
     check(alt.registry.attempts().at("Alternate").elevator == m.elevator && !alt.controller.empty(),
           "Alternate layout and identity");
 }
+struct Probe final : Observer {
+    unsigned stride, boundaries = 0, frames = 0, terminals = 0;
+    explicit Probe(unsigned n) : stride(n) {}
+    bool wantsFrame(double) override { return boundaries++ % stride == 0; }
+    bool proceed(double) override { return true; }
+    void publish(View v) override {
+        if (v.fleet.terminal) ++terminals;
+        else ++frames;
+    }
+};
+
+void replay(const SimulationConfig& c, const Profile& m, const Rows& rows) {
+    for (auto policy : {etd,nearest}) {
+        for (auto script : {Script::normal,Script::emergency,Script::invalid_position,Script::duplicate}) {
+            const auto base = execute(c,m,rows,policy,script);
+            if (script == Script::invalid_position)
+                check(!base.complete && base.fault == physical::Reason::position &&
+                      !base.evaluation.total_s, "Invalid observation failed open");
+            for (unsigned stride : {1u,37u}) {
+                Probe observer(stride);
+                auto result = run(c,m,rows,policy,script,70,&observer);
+                const auto& r = std::get<Report>(result);
+                check(observer.terminals == 1 && observer.frames > 0 &&
+                      observer.frames == (observer.boundaries+stride-1)/stride, "Frame delivery");
+                check(describe(base,c,m,policy,true) == describe(r,c,m,policy,true) &&
+                      base.evaluation.total_s == r.evaluation.total_s &&
+                      base.registry.trips().size() == r.registry.trips().size() &&
+                      base.controller.size() == r.controller.size(), "Observer changed history");
+                for (std::size_t i=0; i<r.controller.size(); ++i) {
+                    const auto& a = base.controller[i].transition;
+                    const auto& b = r.controller[i].transition;
+                    check(a.before == b.before && a.action == b.action && a.reason == b.reason &&
+                          a.outcome == b.outcome && a.next == b.next, "Controller replay");
+                }
+                for (std::size_t i=0; i<r.registry.trips().size(); ++i) {
+                    const auto& a = base.registry.trips()[i];
+                    const auto& b = r.registry.trips()[i];
+                    check(a.original.request_id == b.original.request_id && a.latent == b.latent &&
+                          a.destination_s == b.destination_s && a.exit_s == b.exit_s &&
+                          a.infeasible == b.infeasible, "Passenger replay");
+                }
+            }
+        }
+    }
+}
+
+void futureDemand(const SimulationConfig& c, const Profile& m, Rows rows) {
+    auto changed = rows;
+    changed.back() = {"Later",31000,3,0};
+    for (auto policy : {etd,nearest}) {
+        const auto original = execute(c,m,rows,policy);
+        const auto variant = execute(c,m,changed,policy);
+        auto prefix = [](const Report& r) {
+            std::vector<RecordedEvent> events;
+            for (const auto& f : r.journal.records()) if (f.observed_s < 30) events.push_back(f);
+            return events;
+        };
+        const auto a = prefix(original), b = prefix(variant);
+        check(!a.empty() && a.size() == b.size(), "Future demand changed prefix length");
+        for (std::size_t i=0; i<a.size(); ++i)
+            check(a[i].kind == b[i].kind && a[i].occurred_s == b[i].occurred_s &&
+                  a[i].observed_s == b[i].observed_s && a[i].physical_id == b[i].physical_id &&
+                  a[i].attempt_id == b[i].attempt_id && a[i].trip == b[i].trip &&
+                  a[i].floor == b[i].floor && a[i].elevator_id == b[i].elevator_id,
+                  "Unreleased suffix changed an earlier event");
+    }
+}
+
+void variedMotion(SimulationConfig c, Profile m) {
+    // A different synthetic pitch, motion pair and array position, with both door modes.
+    for (auto& floor : m.car.landings) floor.height_mm *= 0.8;
+    m.speed = 32;
+    m.acceleration = 64;
+    auto& cars = c.building.elevators;
+    cars.front().max_speed_floors_per_s = 0.4;
+    cars.front().acceleration_floors_per_s2 = 0.8;
+    std::swap(cars.front(),cars.back());
+    const Rows rows{{"Up",0,0,2},{"Down",20000,2,0}};
+    for (bool actuated : {false,true}) {
+        m.car.actuated_doors = actuated;
+        if (actuated) {
+            check(std::holds_alternative<Error>(run(c,m,rows,etd)), "Multi-tick actuator admitted");
+            cars.back().door_open_s = cars.back().door_close_s = m.period / 1000.0;
+        }
+        const auto r = execute(c,m,rows);
+        verifyTrips(r,rows);
+        for (const auto& row : rows)
+            check(r.registry.attempts().at(row.request_id).elevator == m.elevator, "Mock route not exercised");
+    }
+}
 } // namespace
 int main(int argc, char** argv) try {
     if (argc != 4) return 1;
@@ -274,6 +365,9 @@ int main(int argc, char** argv) try {
     test("profiles", [&]{ profiles(cfg,profile); });
     test("rounding", [&]{ rounding(cfg,profile); });
     test("limits", [&]{ limits(cfg,profile); });
+    test("observer_replay", [&]{ replay(cfg,profile,rows); });
+    test("future_demand", [&]{ futureDemand(cfg,profile,rows); });
+    test("varied_motion", [&]{ variedMotion(cfg,profile); });
     std::cout << checks << " hybrid checks passed\n";
     return 0;
 } catch (const std::exception& e) {
