@@ -1,0 +1,95 @@
+{
+  "kind": "esp32-hardware-template",
+  "version": "1.0",
+  "revision": 1,
+  "activation": {
+    "operational": false,
+    "hardwareEnabled": false,
+    "outputsEnabled": false,
+    "motionAuthorized": false,
+    "electricalStatus": "unverified",
+    "calibrationStatus": "unverified",
+    "evidenceRef": null
+  },
+  "board": {
+    "target": "esp32s3",
+    "variant": "N16R8",
+    "availability": "confirmed",
+    "carrier": null,
+    "revision": null,
+    "headerMapVerified": false,
+    "externalJtagInUse": null,
+    "external32kCrystalInUse": null,
+    "rgbGpio": null,
+    "logicV": 3.3
+  },
+  "firmware": {
+    "framework": "ESP-IDF",
+    "version": "5.5.6",
+    "language": "C++17",
+    "rtos": "FreeRTOS"
+  },
+  "resources": {
+    "phaseScheduler": { "candidate": "GPTimer", "resolutionHz": 1000000, "instance": null },
+    "servoPwm": { "mode": "lowSpeed", "timer": 0, "channel": 0 },
+    "sharedBus": { "owner": "i2cMaster", "controller": 0, "sda": 17, "scl": 18, "frequencyHz": 100000 },
+    "console": { "owner": "diagnostics", "primary": "UART0", "baud": 115200, "secondaryOutput": "USB_SERIAL_JTAG", "interactivePort": null, "componentModeEnabled": false }
+  },
+  "devices": {
+    "stepper": {
+      "model": "28BYJ-48", "driver": "ULN2003", "owner": "phaseScheduler",
+      "availability": null, "enabled": false, "externalNominalV": 5,
+      "gpio": { "IN1": 5, "IN2": 6, "IN3": 7, "IN4": 8 },
+      "halfStepMasks": [1, 3, 2, 6, 4, 12, 8, 9],
+      "intervalUs": { "default": 1500, "min": 1000, "max": 10000, "increment": 250 }
+    },
+    "servo": {
+      "model": "SG90", "owner": "servoPwm", "availability": null, "enabled": false,
+      "externalNominalV": 5, "gpio": { "PWM": 4 }, "frequencyHz": 50, "resolutionBits": 14,
+      "pulseUs": { "close": 1000, "center": 1500, "open": 2000 }
+    },
+    "distance": {
+      "model": "VL53L0X", "owner": "ranging", "availability": null, "enabled": false,
+      "bus": "sharedBus", "address7": 41, "periodMs": null, "timeoutMs": null
+    },
+    "lcd": {
+      "model": "LCD1602", "expander": "PCF8574T", "owner": "display", "optional": true,
+      "availability": null, "enabled": false, "bus": "sharedBus", "address7": 39,
+      "backpackMapping": null, "refreshMs": null
+    },
+    "weight": {
+      "model": "HX711", "sensor": "loadCell", "owner": "loadAcquisition",
+      "availability": "unavailable", "enabled": false,
+      "gpio": { "DOUT": 9, "PD_SCK": 10 }, "digitalSupplyV": null, "periodMs": null
+    },
+    "digit": {
+      "model": null, "family": "5161AS/5161B", "owner": "indicators",
+      "optional": true, "availability": null, "enabled": false,
+      "gpio": { "A": 47, "B": 42, "C": 41, "D": 40, "E": 39, "F": 21, "G": 16, "DP": 15 },
+      "decimalEnabled": false, "polarity": null, "pinoutVerified": false,
+      "resistanceOhmPerSegment": null, "approvedCurrentMaPerSegment": null
+    },
+    "reed": {
+      "owner": "doorEvidence", "optional": true, "availability": null, "enabled": false,
+      "gpio": { "contact": 11 }, "pull": "internalUp", "activeLow": true, "debounceMs": null
+    },
+    "limits": {
+      "owner": "protectionMonitor", "optional": true, "availability": null, "enabled": false,
+      "gpio": { "upper": 12, "lower": 13 }, "activeLow": null, "bias": null
+    },
+    "emergency": {
+      "owner": "protectionMonitor", "optional": true, "availability": null, "enabled": false,
+      "gpio": { "auxiliary": 14 }, "activeLow": null, "bias": null
+    },
+    "statusLeds": {
+      "owner": "indicators", "optional": true, "availability": null, "enabled": false,
+      "gpio": { "ready": 1, "fault": 2 }, "activeLow": null, "resistanceOhmPerLed": null
+    }
+  },
+  "requiredForPhysicalService": {
+    "motionFeedback": null, "position": null, "validLoad": null, "doorState": null,
+    "upperLimit": null, "lowerLimit": null, "emergencyStop": null, "protection": null,
+    "restAndRetention": null, "isolation": null, "linkSupervision": null,
+    "passengerEvidence": null
+  }
+}

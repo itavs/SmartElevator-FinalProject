@@ -8,7 +8,11 @@ The goal is to demonstrate one dispatch system serving two simulated cars on the
 
 Task 10A is approved and complete. The [hardware baseline](docs/HARDWARE_BASELINE.md) preserves the reference connections and distinguishes candidate components from qualified hardware. The [native ESP-IDF review](docs/TASK10A_NATIVE_ESP_IDF_REVIEW.md) records isolated compile results. The [requirements impact assessment](docs/HARDWARE_REQUIREMENTS_IMPACT.md) and [pre-mechanical integration plan](docs/PRE_MECHANICAL_INTEGRATION_PLAN.md) define remaining gates.
 
-ESP-IDF v5.5.6 with C++17 and FreeRTOS remains the only firmware platform. The Arduino prototypes serve as references only. No actuator integration or mechanical design has started. Task 10B requires separate owner authorization.
+ESP-IDF v5.5.6 with C++17 and FreeRTOS remains the only firmware platform. The Arduino prototypes serve as references only. No actuator integration or mechanical design has started. Task 10B is complete as a provisional planning baseline.
+
+## Task 10B configuration planning
+
+See the [hardware configuration and incremental diagnostic gates](docs/HARDWARE_CONFIGURATION.md), [conditional GPIO map](docs/ESP32_GPIO_MAP.md), [electrical integration plan](docs/ELECTRICAL_INTEGRATION.md) and [non-operational wiring template](config/esp32_hardware.template.json). The template is not a simulator input or an authorization to connect hardware. The load cell and HX711 are unavailable. Only individually verified participants may enter combined powered testing with explicit owner confirmation. Task 10C is pending.
 
 ## Available today
 
