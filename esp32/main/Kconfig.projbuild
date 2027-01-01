@@ -2,6 +2,12 @@ menu "Smart elevator communication"
 config SMART_ELEVATOR_DIAGNOSTIC
     bool "Run the Task 11B diagnostic instead of the communication host"
     default n
+config SMART_ELEVATOR_COMPONENT_DIAGNOSTICS
+    bool "Component Diagnostics (isolated UART0 terminal)"
+    default n
+    help
+        Disable the allocation diagnostic before selecting this mode.
+        No network, controller or external component is started.
 config SMART_ELEVATOR_WIFI_SSID
     string "Private Wi-Fi SSID (local sdkconfig only)"
     default ""

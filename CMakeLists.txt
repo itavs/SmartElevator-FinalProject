@@ -82,6 +82,12 @@ target_link_libraries(simulate_hybrid PRIVATE hybrid_run pc_config request_csv)
 
 include(CTest)
 if(BUILD_TESTING)
+  include(esp32/main/diagnostics/inventory.cmake)
+  add_executable(component_diagnostics_tests tests/component_diagnostics_tests.cpp
+    esp32/main/diagnostics/commands.cpp)
+  target_include_directories(component_diagnostics_tests PRIVATE esp32/main/diagnostics)
+  diagnostic_inventory(component_diagnostics_tests)
+  add_test(NAME component_diagnostics_tests COMMAND component_diagnostics_tests)
   add_executable(hybrid_tests tests/hybrid_tests.cpp)
   target_link_libraries(hybrid_tests PRIVATE hybrid_run pc_config request_csv)
   add_test(NAME hybrid_tests COMMAND hybrid_tests
