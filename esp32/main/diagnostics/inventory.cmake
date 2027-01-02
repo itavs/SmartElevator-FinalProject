@@ -14,6 +14,20 @@ function(diagnostic_inventory target)
     if(NOT board STREQUAL "confirmed" OR NOT weight STREQUAL "unavailable")
         message(FATAL_ERROR "Review changed hardware evidence before building diagnostics")
     endif()
+    foreach(setting controller sda scl frequencyHz)
+        string(JSON ${setting} GET "${data}" resources sharedBus ${setting})
+    endforeach()
+    string(JSON lcdAddress GET "${data}" devices lcd address7)
+    if(NOT "${controller}/${sda}/${scl}/${frequencyHz}/${lcdAddress}" STREQUAL "0/17/18/100000/39")
+        message(FATAL_ERROR "Review changed I2C wiring before building diagnostics")
+    endif()
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/bus_settings.hpp" CONTENT
+        "#pragma once
+namespace diagnostics {
+inline constexpr int controller = @controller@, sda = @sda@, scl = @scl@;
+inline constexpr unsigned frequencyHz = @frequencyHz@, lcdAddress = @lcdAddress@;
+}
+" @ONLY)
     set(rows "")
     set(pins "")
     foreach(signal sda scl)

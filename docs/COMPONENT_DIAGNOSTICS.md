@@ -1,6 +1,6 @@
 # Component Diagnostics (Task 10C.1)
 
-**Tasks 10C.1 and 10D.1 approved and complete for the isolated console.** This is an independent ESP32-S3 console. READY means the parser can accept input. It grants no authority to move, energize outputs, allocate passengers or declare a device safe.
+**Tasks 10C.1 and 10D.1 approved and complete for the isolated console.** The [10C.2 LCD extension](LCD1602_DIAGNOSTICS.md) is approved and complete. See the [isolated 10D.2 LCD observations](LCD1602_DIAGNOSTICS.md#physical-results). READY means the parser can accept input. It grants no authority to move, energize outputs, allocate passengers or declare a device safe.
 
 ## Build selection
 
@@ -37,6 +37,8 @@ if ($LASTEXITCODE) { throw 'Build failed' }
 python $idf -C esp32 -B $b size
 ```
 
+For 10C.2 replace the c1- directory prefix with c2- in builds. Never use the earlier image to test LCD commands.
+
 The [defaults](../esp32/sdkconfig.defaults) retain the 8 MiB image configuration, large single factory slot and 12,288-byte main stack. PSRAM is disabled. A configured size does not identify a physical module.
 
 ## Console and evidence
@@ -45,14 +47,14 @@ The [defaults](../esp32/sdkconfig.defaults) retain the 8 MiB image configuration
 - [Portable parser and dispatch](../esp32/main/diagnostics/commands.cpp) use an 80-byte line buffer, a bounded formatter, an output callback and a [snapshot interface](../esp32/main/diagnostics/commands.hpp). ASCII commands ignore case, extra spaces and tabs. CR, LF and CRLF terminate lines. Blank lines are silent. Unknown commands and invalid arguments have distinct errors. Invalid bytes or an 81st byte invalidate the entire line through the next delimiter.
 - [SDK observations](../esp32/main/diagnostics/system_info.cpp) use the application descriptor, chip and flash queries, heap capabilities, FreeRTOS and the system timer. Failed size queries report unknown. Internal heap statistics cover byte-addressable internal memory. The minimum is the SDK aggregate of region minima. The stack watermark is the smallest remaining task stack observed so far.
 - [Build-time inventory](../esp32/main/diagnostics/inventory.cmake) projects labels and pin reservations from the [inhibited template](../config/esp32_hardware.template.json). It does not load an operational profile. The template's component mode flag remains false. Only the dedicated build selects this terminal. The owner subsequently confirmed **seven-segment display, HX711 and load cell unavailable**. The registry overrides the digit's unknown availability and retains all pin reservations. No detection, initialization or driver is required for these devices. Missing devices cannot satisfy operational safety checks.
-- Board availability is owner evidence. External devices with unknown availability are planned only. Availability, driver presence, initialization, verification outcome and enablement are separate. Verified and faulted are supported states exercised with synthetic data only. No external device is verified by this terminal.
-- The inherited SDK build graph still compiles shared dependencies. The component entry point starts no network, allocator, simulator, controller, motor, servo, display or sensor. It neither configures nor writes external device pins. This source property does not establish electrical levels during reset or prove hardware isolation.
+- Board availability is owner evidence. External devices with unknown availability are planned only. Availability, driver presence, initialization, verification outcome and enablement are separate. Verified and faulted are supported states exercised with synthetic data only. The terminal cannot establish visual verification without owner observations.
+- The inherited SDK build graph still compiles shared dependencies. The component entry point starts no network, allocator, simulator, controller, motor, servo, display or sensor. At startup it neither configures nor writes external device pins. Only an explicit LCD PROBE or LCD INIT can start I2C in 10C.2. This source property does not establish electrical levels during reset or prove hardware isolation.
 
 | Input | Expected reply |
 |---|---|
-| HELP | Nine supported commands |
+| HELP | Nine original commands and the [LCD group](LCD1602_DIAGNOSTICS.md#console) in 10C.2 |
 | VERSION | Build version and ESP-IDF version |
-| SYSTEM STATUS | COMPONENT_DIAGNOSTICS, ESP32-S3, outputs DISABLED, motion DENIED, READY |
+| SYSTEM STATUS | COMPONENT_DIAGNOSTICS, ESP32-S3, elevator actuators DISABLED, motion DENIED, READY |
 | SYSTEM INFO | Model, revision, cores, configured CPU clock, configured and detected flash, PSRAM status and interface |
 | MEMORY | Internal free, minimum and largest block plus task stack watermark in bytes |
 | UPTIME | Microseconds since timer startup |
@@ -62,7 +64,7 @@ The [defaults](../esp32/sdkconfig.defaults) retain the 8 MiB image configuration
 
 Use one command at a time and wait for the reply. This is an interactive console with no local character echo, editing or flow control. UART cannot reliably detect a cable removal. A reported input fault or 30 seconds of inactivity mid-line invalidates the fragment. On reconnect send a blank line then PING. A short unplug can preserve a partial line or reset the board. No command has actuator authority.
 
-## Offline review evidence
+## Offline review evidence for 10C.1
 
 [Portable host tests](../tests/component_diagnostics_tests.cpp) inject synthetic SDK values and capture lines without an ESP32. Run `ctest --test-dir <host-build> -R component_diagnostics_tests --output-on-failure` or the test binary for its own counts. The suite passed 19 cases with 70 assertions in both host builds. A dual-diagnostic configuration was rejected during configuration.
 
@@ -84,7 +86,7 @@ Six MEMORY samples each reported 370,776 bytes free and minimum internal heap, a
 
 The offline regression rerun passed 29/29 headless and 33/33 Qt entries. A first headless loopback timeout during concurrent builds did not recur in the isolated suite.
 
-## Supervised verification checklist
+## Supervised verification checklist for the original 10C.1 image
 
 **Future owner approval required for hardware access and separately for writing a specific image.** Keep the board isolated from powered peripherals, loads and motor supplies. Do not change security settings, erase storage or provision networking.
 
@@ -122,7 +124,7 @@ Each step requires separate implementation approval and its own supervised Task 
 | Task | Implementation | Corresponding 10D evidence |
 |---|---|---|
 | 10C.1 | Isolated diagnostics | Startup, command checklist, recovery, inhibition |
-| 10C.2 | LCD1602 | Known text, clear and missing display |
+| 10C.2 | [LCD1602](LCD1602_DIAGNOSTICS.md) | Known text, clear and missing display |
 | 10C.3 | VL53L0X | Reference distances, invalid readings and timeout |
 | 10C.4 | Shared LCD and ranging | Both individual passes first, independent intervals, bus fault isolation |
 | 10C.5 | SG90 | Isolated unloaded response and inhibition under approved limits |

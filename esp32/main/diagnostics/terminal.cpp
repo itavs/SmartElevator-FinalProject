@@ -1,4 +1,5 @@
 #include "commands.hpp"
+#include "lcd1602.hpp"
 
 #include <cstdio>
 #include "driver/uart.h"
@@ -20,7 +21,8 @@ extern "C" void app_main() {
         line("ERROR UART0 unavailable, terminal stopped");
         return;
     }
-    diagnostics::Terminal terminal(line, diagnostics::systemInfo);
+    diagnostics::Lcd1602 lcd(diagnostics::sharedBus());
+    diagnostics::Terminal terminal(line, diagnostics::systemInfo, &lcd);
     line("Component Diagnostics ready. Send HELP.");
     for (;;) {
         uart_event_t event{};

@@ -18,6 +18,10 @@ See the [hardware configuration and incremental diagnostic gates](docs/HARDWARE_
 
 See the [offline build, terminal commands and supervised verification checklist](docs/COMPONENT_DIAGNOSTICS.md). The new UART0 mode is opt-in. Existing communication and allocation diagnostic modes retain their entry point. Tasks 10C.1 and 10D.1 are approved and complete for the isolated console. See the [physical results](docs/COMPONENT_DIAGNOSTICS.md#physical-results).
 
+## Task 10C.2 LCD1602 diagnostics
+
+The [isolated LCD1602 bench results](docs/LCD1602_DIAGNOSTICS.md#physical-results) are approved for the tested configuration. Only explicit LCD PROBE or LCD INIT can start I2C. The owner confirmed the displayed patterns. Electrical margins and shared operation remain unverified.
+
 ## Available today
 
 For a software-only fleet run, build `simulate_hybrid` and follow the [normal and emergency examples](docs/HYBRID_INTEGRATION.md#reproduce). No board or network is needed. In the Qt application choose **Hybrid Mock · Synthetic fleet** in the header for the [interactive demonstration](docs/HYBRID_GUI.md#run-on-windows). Standalone remains the default.

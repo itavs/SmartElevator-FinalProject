@@ -6,10 +6,11 @@ if(CONFIG_SMART_ELEVATOR_COMPONENT_DIAGNOSTICS)
     if(NOT CONFIG_ESP_CONSOLE_UART_DEFAULT OR NOT CONFIG_ESP_CONSOLE_UART_BAUDRATE EQUAL 115200)
         message(FATAL_ERROR "Component Diagnostics requires default UART0 at 115200")
     endif()
-    set(main_sources diagnostics/terminal.cpp diagnostics/system_info.cpp diagnostics/commands.cpp)
+    set(main_sources diagnostics/terminal.cpp diagnostics/system_info.cpp diagnostics/commands.cpp
+        diagnostics/lcd1602.cpp diagnostics/idf_i2c.cpp)
 endif()
 idf_component_register(SRCS ${main_sources} INCLUDE_DIRS "."
-                       PRIV_REQUIRES allocation_core allocation_transport esp_wifi esp_netif esp_event nvs_flash esp_system heap freertos log esp_timer esp_app_format lwip spi_flash esp_psram esp_driver_uart)
+                       PRIV_REQUIRES allocation_core allocation_transport esp_wifi esp_netif esp_event nvs_flash esp_system heap freertos log esp_timer esp_app_format lwip spi_flash esp_psram esp_driver_uart esp_driver_i2c)
 if(CONFIG_SMART_ELEVATOR_COMPONENT_DIAGNOSTICS)
     include("${CMAKE_CURRENT_LIST_DIR}/diagnostics/inventory.cmake")
     diagnostic_inventory(${COMPONENT_LIB})
