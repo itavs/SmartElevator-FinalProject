@@ -28,6 +28,9 @@ See the [Windows Hardware Control Center](docs/HARDWARE_CONTROL.md) for setup, m
 
 ## Available today
 
+[ESP32 execution readiness](esp32/README.md#task-10e6-compile-only-execution-check) is an optional compile-only target.
+It does not deploy the synthetic protocol or enable motion.
+
 The [10E.4 synthetic adapter](docs/EXECUTION_SESSION.md#task-10e4-execution-evidence-and-recovery) exercises full hybrid journeys in process.
 Run `ctest --test-dir <build> -R "^synthetic_execution_tests$" --output-on-failure` with tests enabled.
 For [read-only session telemetry](docs/HYBRID_GUI.md#synthetic-session-telemetry), select

@@ -22,3 +22,17 @@ endif()
 set_target_properties(${COMPONENT_LIB} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
 # IDF appends its C++23 default after CMAKE_CXX_STANDARD; override it explicitly.
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Wpedantic -std=c++17)
+
+# Explicit compile-only check under the same IDF directory flags. No application
+# links this archive. No entry point, hardware adapter, socket or task is added.
+set(execution_root "${CMAKE_CURRENT_LIST_DIR}/../..")
+add_library(execution_readiness STATIC EXCLUDE_FROM_ALL
+    "${execution_root}/src/physical_controller.cpp"
+    "${execution_root}/src/execution_session.cpp"
+    "${execution_root}/src/transport/frame.cpp")
+# Drop the inherited IDF link graph only for this unlinked archive.
+set_property(TARGET execution_readiness PROPERTY LINK_LIBRARIES "")
+target_include_directories(execution_readiness PRIVATE "${execution_root}/include"
+    "$<TARGET_PROPERTY:${COMPONENT_LIB},INCLUDE_DIRECTORIES>")
+target_compile_options(execution_readiness PRIVATE -Wall -Wextra -Wpedantic -std=c++17
+    -fstack-usage -fdump-lang-class)

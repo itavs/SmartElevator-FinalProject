@@ -44,3 +44,60 @@ CONFIG_SMART_ELEVATOR_DIAGNOSTIC=y selects the retained typed allocation_fixture
 Build PC targets using the existing UCRT64/Qt kit outside the IDF environment, then run ctest --test-dir for headless/GUI builds. transport_tests uses loopback ephemeral ports and actual shared decisions. Standalone server/peer commands are in the protocol document. No RunCoordinator or virtual clock integration is performed.
 
 At the Task 11C handoff only offline build and host-loopback evidence were available. The later [physical closure](../docs/TASK11E_CLOSURE.md) and [post-assignment trace results](../docs/ESP32_LIVE_TRACE.md) record deployment, wireless service, memory readings and timing boundaries.
+
+## Task 10E.6 compile-only execution check
+
+From the repository root with ESP-IDF v5.5.6 activated as above, use a fresh ignored directory:
+
+```powershell
+$b = Join-Path (Get-Location) 'build/e6-check'
+idf.py -C esp32 -B "$b" -D IDF_TARGET=esp32s3 -D "SDKCONFIG=$b/sdkconfig" reconfigure
+cmake --build "$b" --target execution_readiness
+xtensa-esp32s3-elf-size "$b/esp-idf/main/libexecution_readiness.a"
+```
+
+The [explicit target](main/CMakeLists.txt) compiles the existing controller,
+[synthetic session v2](../docs/EXECUTION_SESSION.md) and frame codec together.
+The static archive is excluded from the default build and application link.
+It has no entry point, task, actuator binding, socket or output path. Physical
+motion remains DENIED. The existing diagnostic, communication and component
+diagnostics modes retain their original sources. No mode is selected by this check.
+
+### Offline evidence
+
+ESP32-S3 GCC, C++17, -Og, C++ exceptions enabled. The focused build passed
+(three objects and one archive). Host tests passed 39 controller cases and
+eight session groups. Neither a firmware link nor device execution was tested.
+
+| Object | GNU size text (bytes) | Largest reported individual stack frame (bytes) |
+| --- | ---: | ---: |
+| Physical controller | 5,718 | 176 (Controller::observe) |
+| Execution session | 12,854 | 400 (decode) |
+| Shared framing | 3,170 | 256 (FrameDecoder::feed) |
+
+Object totals are 21,742 text bytes and zero data/BSS before linking. Shared
+framing already exists in allocation_transport. This sum cannot predict incremental
+Flash use. The compiler's .su files exclude nested calls, library peaks and task overhead.
+Class dumps report 440 bytes per Controller and 2,352 per Session, including eight
+240-byte outcomes (1,920 bytes). A landing is 16 bytes. Budget separately for
+vector capacity, strings, decoding temporaries, allocator overhead and queues.
+No heap, stack headroom, latency or safety margin was measured here.
+
+### Integration blockers
+
+- Keep one operation and one status query outstanding, eight retained outcomes
+  without eviction, four evidence slots per outcome and 384 bytes per frame.
+  Reject excess work. Bound input buffering before decoding and handle allocation
+  failures. Prove reconciliation and history capacity over a representative run.
+- A future link must reuse the existing frame implementation once and resolve
+  validUtf8Text from allocation_core. Do not link this probe archive into the app.
+  Keep execution framing, authentication, session and traffic budgets separate
+  from EX3 allocation. A sequence and CRC do not authenticate a controller.
+- Keep local inhibition, watchdog and sensor deadlines independent of blocking
+  Wi-Fi, allocator and logging work. Use bounded handoffs and measure jitter,
+  heap and stack under combined load before choosing priorities or placement.
+  The configured 12,288-byte main stack and [historical 480-byte minimum
+  headroom](../docs/TASK11E_CLOSURE.md) do not establish combined capacity.
+- No controller-to-session runtime bridge, verified physical profile, sensor
+  evidence, clock mapping or real transport is provided. Deployment and timing
+  remain provisional. OD7, OD9, OD10 and Tasks 10E/10F remain open.
