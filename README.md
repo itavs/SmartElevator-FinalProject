@@ -28,7 +28,7 @@ See the [Windows Hardware Control Center](docs/HARDWARE_CONTROL.md) for setup, m
 
 ## Available today
 
-The [10E.3 synthetic adapter](docs/EXECUTION_SESSION.md#task-10e3-synthetic-adapter) exercises full hybrid journeys in process.
+The [10E.4 synthetic adapter](docs/EXECUTION_SESSION.md#task-10e4-execution-evidence-and-recovery) exercises full hybrid journeys in process.
 Run `ctest --test-dir <build> -R "^synthetic_execution_tests$" --output-on-failure` with tests enabled.
 It adds no application mode.
 

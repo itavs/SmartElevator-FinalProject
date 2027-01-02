@@ -97,7 +97,13 @@ void nominal() {
     CHECK(record->opening->occurred == 6 && record->opening->received == 9);
     p.emit(opening, false, Result::duplicate);
     p.emit(p.response(Kind::open, p.submission, first, 1, 6), false, Result::duplicate);
-    const auto completion = p.response(Kind::complete, p.submission, first, opening.sequence);
+    const auto transfer = p.response(Kind::transfer, p.submission, first, 1, 9);
+    p.emit(transfer);
+    p.emit(p.response(Kind::transfer, p.submission, first, 1, 9), false, Result::duplicate);
+    const auto closure = p.response(Kind::closed, p.submission, first, transfer.sequence, 9);
+    p.emit(closure);
+    p.emit(closure, false, Result::duplicate);
+    const auto completion = p.response(Kind::complete, p.submission, first, closure.sequence);
     p.emit(completion);
     p.emit(completion, false, Result::duplicate);
     CHECK(record->stage == Stage::completed && p.pc.state() == State::ready);
@@ -252,6 +258,42 @@ void interruption() {
     CHECK(restart.pc.apply(Sender::peer, bytes({Kind::link, binding, 2}), 4) == Result::identity);
 }
 
+void transferGuards() {
+    CHECK(!encode({Kind::transfer, binding, 1, 1, first, 1, 2}));
+    auto destination = first;
+    destination.destination = 1;
+    CHECK(!encode({Kind::transfer, binding, 1, 1, destination, 1, 1}));
+    Pair p;
+    p.start();
+    p.arrive();
+    p.open();
+    auto missing = p;
+    missing.emit(missing.response(Kind::closed, missing.submission, first, missing.rx, 1),
+                 false, Result::unexpected);
+    auto early = p;
+    early.emit(early.response(Kind::complete, early.submission, first, early.rx), false, Result::unexpected);
+    auto stale = p;
+    stale.now = 12;
+    stale.emit(stale.response(Kind::transfer, stale.submission, first, 1, 1), false, Result::stale);
+    p.emit(p.response(Kind::transfer, p.submission, first, 3, 1));
+    auto conflict = p;
+    conflict.emit(conflict.response(Kind::transfer, conflict.submission, first, 1, 1),
+                  false, Result::conflict);
+    auto wrong = p;
+    wrong.emit(wrong.response(Kind::closed, wrong.submission, first, 99, 1), false, Result::unexpected);
+    auto interrupted = p;
+    interrupted.pc.disconnect();
+    auto next = binding;
+    ++next.session;
+    ++next.boot;
+    CHECK(interrupted.pc.reconnect(next));
+    CHECK(interrupted.pc.find(10)->transfer && !interrupted.pc.find(10)->closure);
+    CHECK(interrupted.pc.state() == State::inhibited);
+    p.emit(p.response(Kind::closed, p.submission, first, p.rx, 1));
+    p.emit(p.response(Kind::complete, p.submission, first, p.rx));
+    CHECK(p.pc.find(10)->transfer->value == 3 && p.pc.state() == State::ready);
+}
+
 void guards() {
     Session pc(binding, 10);
     CHECK(pc.apply(Sender::pc, bytes({Kind::hello, binding, 1}), 0) == Result::applied);
@@ -320,7 +362,7 @@ void orderingAndCodec() {
     Message hello{Kind::hello, binding, 1};
     auto good = bytes(hello);
     auto version = good;
-    version.at(13) = '2';
+    version.at(13) = '1';
     auto damaged = good;
     damaged.at(17) ^= 1;
     for (const auto& broken : {version, damaged, good.substr(0, good.size()-1), good + good,
@@ -344,9 +386,10 @@ int main() try {
     lineage();
     evidence();
     interruption();
+    transferGuards();
     guards();
     orderingAndCodec();
-    std::cout << "Synthetic execution session: 7 groups passed, session bytes=" << sizeof(Session) << '\n';
+    std::cout << "Synthetic execution session: 8 groups passed, session bytes=" << sizeof(Session) << '\n';
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';
     return 1;

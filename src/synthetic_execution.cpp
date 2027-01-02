@@ -18,7 +18,7 @@ SyntheticExecution::SyntheticExecution(const SimulationConfig& c, const physical
                                        Script script, Report& report, Delivery delivery)
     : MockCar(c, m, compatible(c, m, passengerKg), script, report),
       binding_{1, context().session, context().boot, 1, context().profile, 1},
-      pc_(binding_, fixtureWindow), peer_(binding_, fixtureWindow), delivery_(delivery) {
+      pc_(binding_, fixtureWindow), peer_(binding_, fixtureWindow), planRef_(report.mock_plan), delivery_(delivery) {
     const auto hello = send(Kind::hello);
     receive(emitFrame(Kind::ready, hello, {}, wire::synthetic_capability));
 }
@@ -50,7 +50,9 @@ void SyntheticExecution::receive(const std::string& bytes) {
 
 Acknowledgment SyntheticExecution::submit(const physical::Visit& v) {
     require(!visit_ && pc_.state() == wire::State::ready, "Synthetic visit unavailable");
-    command_ = {v.operation, v.visit, v.revision, v.floor, v.expires_ms};
+    require(!planRef_.work.empty(), "No visit to submit");
+    command_ = {v.operation, v.visit, v.revision, v.floor, v.expires_ms,
+                planRef_.work.front().pickup ? 0u : 1u};
     submission_ = send(Kind::submit, command_);
     receive(emitFrame(Kind::received, submission_, command_));
     const auto* admitted = peer_.find(v.operation);
@@ -73,12 +75,16 @@ Acknowledgment SyntheticExecution::submit(const physical::Visit& v) {
     return ack;
 }
 
-void SyntheticExecution::finishOpening(const std::string& bytes) {
+void SyntheticExecution::deliver(Kind kind, const std::string& bytes) {
     receive(bytes);
     const auto* record = pc_.find(command_.operation);
-    require(record && record->opening && record->opening->received == now_, "Missing opening receipt");
-    receive(emitFrame(Kind::complete, submission_, command_, rx_));
-    require(record->stage == wire::Stage::completed, "Incomplete synthetic opening");
+    require(record && record->stage == wire::Stage::accepted, "Missing accepted visit");
+    if (kind == Kind::closed) {
+        require(record->closure.has_value(), "Missing closure");
+        receive(emitFrame(Kind::complete, submission_, command_, record->closure->sequence));
+        require(record->stage == wire::Stage::completed, "Incomplete synthetic visit");
+        visit_.reset();
+    }
 }
 
 Update SyntheticExecution::tick() {
@@ -86,7 +92,7 @@ Update SyntheticExecution::tick() {
     auto update = MockCar::poll(); // Always advance the local controller and its watchdog first.
     if (deferred_) {
         require(std::holds_alternative<Pending>(update), "Overlapping delayed evidence");
-        finishOpening(deferred_->frame);
+        deliver(deferred_->kind, deferred_->frame);
         update = std::move(deferred_->batch);
         deferred_.reset();
         return update;
@@ -100,37 +106,58 @@ Update SyntheticExecution::tick() {
     for (const auto& f : batch->facts) {
         const auto t = static_cast<Time>(std::llround(f.occurred_s * 1000));
         require(f.kind == K::motion_started || f.floor == command_.floor, "Unexpected synthetic floor");
-        if (f.kind == K::actual_stop) {
-            receive(emitFrame(Kind::arrival, submission_, command_, 7, t));
-        } else if (f.kind == K::doors_open) {
-            // Hold the entire associated passenger batch until the opening is verified.
-            const bool destination = batch->facts.back().kind == K::destination_complete;
-            auto opening = emitFrame(Kind::open, submission_, command_, 1, t);
-            if (destination) {
-                if (delivery_ == Delivery::delayed_open) {
-                    deferred_ = Deferred{std::move(*batch), std::move(opening)};
-                    return Pending{};
-                }
-                if (delivery_ == Delivery::lost_open) {
-                    receive(emitFrame(Kind::complete, submission_, command_, rx_)); // Sequence gap.
-                    throw Error{ErrorCode::conflict, "Missing synthetic opening"};
-                }
-                if (delivery_ == Delivery::conflict || delivery_ == Delivery::restart) {
-                    auto altered = wire::decode(opening);
-                    require(altered.has_value(), "Invalid opening frame");
-                    if (delivery_ == Delivery::restart) ++altered->binding.boot;
-                    else ++altered->command.floor;
-                    receive(frame(*altered));
-                    throw Error{ErrorCode::conflict, "Invalid synthetic opening"};
-                }
-                if (delivery_ == Delivery::disconnect)
-                    throw Error{ErrorCode::io, "Synthetic disconnect"};
-            }
-            finishOpening(opening);
-        } else if (f.kind != K::motion_started) {
-            require(record->stage == wire::Stage::completed, "Transfer without verified opening");
-            if (f.kind == K::doors_closed) visit_.reset();
+        if (f.kind == K::motion_started) continue;
+        if (f.kind == K::pickup || f.kind == K::destination_complete) {
+            require(record->opening && record->opening->occurred == t, "Service without opening");
+            continue;
         }
+        Kind kind;
+        Id value;
+        switch (f.kind) {
+        case K::actual_stop: kind = Kind::arrival; value = 7; break;
+        case K::doors_open: kind = Kind::open; value = 1; break;
+        case K::boarding_complete: kind = Kind::transfer; value = 1; break;
+        case K::physical_exit: kind = Kind::transfer; value = 2; break;
+        case K::pickup_failed: kind = Kind::transfer; value = 3; break;
+        case K::doors_closed:
+            require(record->transfer.has_value(), "Closure without transfer");
+            kind = Kind::closed;
+            value = record->transfer->sequence;
+            break;
+        default: throw Error{ErrorCode::conflict, "Unknown synthetic fact"};
+        }
+        auto bytes = emitFrame(kind, submission_, command_, value, t);
+        if (command_.destination) {
+            const bool opening = kind == Kind::open;
+            const bool exiting = kind == Kind::transfer;
+            const bool closing = kind == Kind::closed;
+            if ((opening && delivery_ == Delivery::delayed_open) ||
+                (exiting && delivery_ == Delivery::delayed_exit) ||
+                (closing && delivery_ == Delivery::delayed_close)) {
+                require(!opening || batch->facts.back().kind == K::destination_complete,
+                        "Missing local destination match");
+                deferred_ = Deferred{kind, std::move(*batch), std::move(bytes)};
+                return Pending{};
+            }
+            if ((opening && delivery_ == Delivery::lost_open) ||
+                (exiting && delivery_ == Delivery::lost_exit) ||
+                (closing && delivery_ == Delivery::lost_close)) {
+                receive(emitFrame(Kind::link, 0)); // Expose the sequence gap without inventing service.
+                throw Error{ErrorCode::conflict, "Missing synthetic evidence"};
+            }
+            if ((opening && (delivery_ == Delivery::conflict || delivery_ == Delivery::restart)) ||
+                (closing && delivery_ == Delivery::restart_close)) {
+                auto altered = wire::decode(bytes);
+                require(altered.has_value(), "Invalid evidence frame");
+                if (delivery_ == Delivery::conflict) ++altered->command.floor;
+                else ++altered->binding.boot;
+                bytes = frame(*altered);
+            }
+            if ((opening && delivery_ == Delivery::disconnect) ||
+                (exiting && delivery_ == Delivery::disconnect_exit))
+                throw Error{ErrorCode::io, "Synthetic disconnect"};
+        }
+        deliver(kind, bytes);
     }
     return update;
 }

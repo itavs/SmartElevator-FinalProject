@@ -10,7 +10,7 @@ auto fields(const Binding& b) {
     return std::tie(b.run, b.session, b.boot, b.car, b.profile, b.profile_tag);
 }
 auto fields(const Command& c) {
-    return std::tie(c.operation, c.visit, c.revision, c.floor, c.expiry);
+    return std::tie(c.operation, c.visit, c.revision, c.floor, c.expiry, c.destination);
 }
 bool valid(const Binding& b) {
     return b.run && b.session && b.boot && b.car && b.profile && b.profile_tag;
@@ -19,22 +19,23 @@ bool host(Kind kind) { return kind == Kind::hello || (kind >= Kind::submit && ki
 
 bool shape(const Message& m) {
     const auto k = m.kind;
-    if (k < Kind::hello || k > Kind::inhibited || !valid(m.binding) || !m.sequence) return false;
+    if (k < Kind::hello || k > Kind::closed || !valid(m.binding) || !m.sequence) return false;
     const bool scoped = (k >= Kind::submit && k <= Kind::cancel) ||
-                        (k >= Kind::received && k <= Kind::cancelled);
+                        (k >= Kind::received && k <= Kind::cancelled) || k == Kind::transfer || k == Kind::closed;
     const auto& c = m.command;
     if (scoped) {
-        if (!c.operation || !c.visit || !c.revision || !c.expiry) return false;
+        if (!c.operation || !c.visit || !c.revision || !c.expiry || c.destination > 1) return false;
     } else if (fields(c) != fields(Command{})) return false;
     const bool response = k == Kind::ready || k == Kind::inhibited || (!host(k) && scoped);
     if (response != (m.reply != 0)) return false;
     if (k != Kind::arrival && k != Kind::open && k != Kind::fault && k != Kind::host_fault &&
-        m.occurred) return false;
+        k != Kind::transfer && k != Kind::closed && m.occurred) return false;
     switch (k) {
     case Kind::ready: return m.value == synthetic_capability;
     case Kind::fault: case Kind::host_fault: case Kind::rejected: return m.value > 0 && m.value <= 255;
     case Kind::status: return m.value >= 1 && m.value <= static_cast<unsigned>(Stage::cancelled);
-    case Kind::complete: return m.value != 0; // Opening sample sequence.
+    case Kind::transfer: return c.destination ? m.value == 2 : (m.value == 1 || m.value == 3);
+    case Kind::closed: case Kind::complete: return m.value != 0; // Prior sample sequence.
     case Kind::arrival: return m.value == 7; // Synthetic presence, rest and holding.
     case Kind::open: return m.value == 1; // Synthetic sufficient opening.
     default: return !m.value;
@@ -63,14 +64,14 @@ template<class T> bool take(std::string_view& text, T& field) {
 
 std::optional<std::string> encode(const Message& m) {
     if (!shape(m)) return {};
-    std::string s = "EXEC-SYN/1 ";
+    std::string s = "EXEC-SYN/2 ";
     auto add = [&](auto v) { s += std::to_string(v) + " "; };
     add(static_cast<unsigned>(m.kind));
     const auto& b = m.binding;
     add(b.run); add(b.session); add(b.boot); add(b.car); add(b.profile); add(b.profile_tag);
     add(m.sequence); add(m.reply);
     const auto& c = m.command;
-    add(c.operation); add(c.visit); add(c.revision); add(c.floor); add(c.expiry);
+    add(c.operation); add(c.visit); add(c.revision); add(c.floor); add(c.expiry); add(c.destination);
     add(m.occurred); add(m.value);
     s += std::to_string(checksum(s));
     if (s.size() + 4 > max_frame_bytes) return {};
@@ -90,7 +91,7 @@ std::optional<Message> decode(std::string_view frame) {
     auto* parts = std::get_if<std::vector<std::string>>(&result);
     if (!parts || parts->size() != 1 || std::holds_alternative<Error>(decoder.finish())) return {};
     std::string_view s = parts->front();
-    constexpr std::string_view prefix = "EXEC-SYN/1 ";
+    constexpr std::string_view prefix = "EXEC-SYN/2 ";
     if (s.substr(0, prefix.size()) != prefix) return {};
     s.remove_prefix(prefix.size());
     Message m;
@@ -100,7 +101,7 @@ std::optional<Message> decode(std::string_view frame) {
     if (!take(s, kind) || !take(s, b.run) || !take(s, b.session) || !take(s, b.boot) ||
         !take(s, b.car) || !take(s, b.profile) || !take(s, b.profile_tag) ||
         !take(s, m.sequence) || !take(s, m.reply) || !take(s, c.operation) || !take(s, c.visit) ||
-        !take(s, c.revision) || !take(s, c.floor) || !take(s, c.expiry) ||
+        !take(s, c.revision) || !take(s, c.floor) || !take(s, c.expiry) || !take(s, c.destination) ||
         !take(s, m.occurred) || !take(s, m.value)) return {};
     m.kind = static_cast<Kind>(kind);
     auto canonical = encode(m);
@@ -243,16 +244,23 @@ Result Session::advance(const Message& m, Millis now) {
         return fail(Result::unexpected);
     } else if (k == Kind::pending) {
         return Result::applied;
-    } else if (k == Kind::arrival || k == Kind::open) {
-        auto& sample = k == Kind::arrival ? r.arrival : r.opening;
-        if (sample) return sample->occurred == m.occurred ? Result::duplicate : fail(Result::conflict);
+    } else if (k == Kind::arrival || k == Kind::open || k == Kind::transfer || k == Kind::closed) {
+        auto& sample = k == Kind::arrival ? r.arrival : k == Kind::open ? r.opening :
+                       k == Kind::transfer ? r.transfer : r.closure;
+        if (sample) return sample->occurred == m.occurred && sample->value == m.value
+                            ? Result::duplicate : fail(Result::conflict);
         if (m.occurred < r.submitted || m.occurred > now || now - m.occurred > freshness_)
             return fail(Result::stale);
         if (k == Kind::open && (!r.arrival || r.arrival->occurred > m.occurred ||
                                 now - r.arrival->occurred > freshness_)) return fail(Result::unexpected);
-        sample = Sample{m.occurred, now, m.sequence};
-    } else if (k == Kind::complete && r.opening && m.value == r.opening->sequence &&
-               now - r.opening->occurred <= freshness_) {
+        // Earlier validated milestones establish order, not current sensor readings.
+        if (k == Kind::transfer && (!r.opening || r.opening->occurred > m.occurred))
+            return fail(Result::unexpected);
+        if (k == Kind::closed && (!r.transfer || r.transfer->occurred > m.occurred ||
+                                  m.value != r.transfer->sequence)) return fail(Result::unexpected);
+        sample = Sample{m.occurred, now, m.sequence, m.value};
+    } else if (k == Kind::complete && r.closure && m.value == r.closure->sequence &&
+               now - r.closure->occurred <= freshness_) {
         r.stage = Stage::completed;
         state_ = State::ready;
     } else return fail(Result::unexpected);

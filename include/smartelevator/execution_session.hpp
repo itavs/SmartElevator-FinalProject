@@ -8,12 +8,12 @@ namespace smartelevator::execution {
 using physical::Id;
 using physical::Millis;
 
-// Synthetic protocol v1. No kind grants permission to operate hardware.
+// Synthetic protocol v2. No kind grants permission to operate hardware.
 enum class Sender { pc, peer };
 enum class Kind : unsigned {
     hello = 1, ready, submit, query, cancel, recover, host_link, host_fault,
     received, accepted, rejected, pending, status, arrival, open, complete,
-    cancelled, fault, link, inhibited
+    cancelled, fault, link, inhibited, transfer, closed
 };
 enum class Stage : unsigned { submitted = 1, received, accepted, rejected, completed, cancelled };
 enum class State { fresh, negotiating, ready, active, cancelling, recovering, inhibited, failed };
@@ -29,6 +29,7 @@ struct Command {
     Id operation{}, visit{}, revision{};
     std::int64_t floor{};
     Millis expiry{};
+    unsigned destination{}; // 0 pickup, 1 destination
 };
 // Wire fields only. No object memory, passenger identity or journal crosses this boundary.
 struct Message {
@@ -46,7 +47,7 @@ std::optional<Message> decode(std::string_view frame);
 
 struct Sample {
     Millis occurred{}, received{};
-    Id sequence{};
+    Id sequence{}, value{};
 };
 struct Fault {
     Sender origin;
@@ -58,7 +59,7 @@ struct Outcome {
     Id submission{};
     Millis submitted{};
     Stage stage = Stage::submitted;
-    std::optional<Sample> arrival, opening;
+    std::optional<Sample> arrival, opening, transfer, closure;
     Id rejection{};
 };
 

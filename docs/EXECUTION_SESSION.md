@@ -7,7 +7,7 @@ The [10E.1 coordinator](HYBRID_INTEGRATION.md#task-10e1-execution-boundary) stil
 MockCar only. The new library has no actuator, socket, passenger model, journal writer
 or allocation endpoint. Its test peer exercises protocol behavior without simulating a second controller.
 
-## Synthetic wire revision 1
+## Synthetic wire revision 2 (Task 10E.4)
 
 [Codec and reducer](../src/execution_session.cpp) use the existing four-byte big-endian
 length prefix and UTF-8 frame functions. The execution API takes exactly one complete
@@ -18,7 +18,7 @@ the session. Future stream assembly belongs outside this API.
 Payload fields in order, separated by single ASCII spaces, with no trailing space:
 
 ```text
-EXEC-SYN/1 kind run session boot car profile profile_tag sequence reply operation visit revision floor expiry occurred value crc32
+EXEC-SYN/2 kind run session boot car profile profile_tag sequence reply operation visit revision floor expiry destination occurred value crc32
 ```
 
 Integers use canonical decimal spelling, unsigned 64-bit except signed 64-bit floor,
@@ -32,8 +32,8 @@ revision and profile content tag. The test tag identifies a fixture, without est
 real profile integrity. Every message must match. The caller supplies sender direction
 independently of the kind. Each direction starts at sequence 1. Reply zero denotes
 an unsolicited message. Operation-scoped messages repeat the immutable command tuple
-(operation, visit, accepted plan revision, target floor, exclusive expiry). All but
-floor must be positive. Unused slots are zero. No private passenger ID, future call,
+(operation, visit, accepted plan revision, target floor, exclusive expiry and destination flag). The flag is 0 for pickup and 1 for destination.
+All except floor and flag must be positive. Unused slots are zero. No private passenger ID, future call,
 cohort or allocation payload is encoded.
 
 | Kind ID and name | Sender | Meaning and correlation |
@@ -48,7 +48,9 @@ cohort or allocation payload is encoded.
 | 9 received, 10 accepted, 11 rejected | Peer | Reply to submit. Rejection has reason 1-255. No service evidence. |
 | 12 pending | Peer | Accepted work still outstanding. References submit. |
 | 14 arrival, 15 open | Peer | Synthetic facts referencing submit. Arrival requires all three fixture flags (presence, rest, holding, mask 7). Opening requires sufficient opening (1). |
-| 16 complete | Peer | References submit and names the opening sample sequence in value. Completes only the synthetic operation. |
+| 21 transfer | Peer | References submit. Value 1 confirms boarding, 2 confirms exit and 3 records failed pickup. Only 2 is valid at a destination. |
+| 22 closed | Peer | References submit and names the original transfer sequence in value. |
+| 16 complete | Peer | References submit and names the closure sequence in value. Completes only the synthetic operation. |
 
 Status values follow [Stage](../include/smartelevator/execution_session.hpp) in order
 from 1 to 6. This deliberately small fixture reports categorical evidence only.
@@ -61,8 +63,8 @@ It cannot measure position, load, independent retention, door state or passenger
   Ready permits only synthetic protocol work. A submission enters active.
 - Submitted -> received -> accepted permits pending updates and evidence.
   Rejection before acceptance retains the reason and returns to ready.
-  The peer must establish arrival before opening. Only a matching completion
-  with an opening reference returns accepted work to ready. No stage grants
+  Require arrival, opening, transfer outcome and closure in order.
+  Only matching completion with a closure reference returns accepted work to ready. No stage grants
   passenger credit. The PC retains exclusive service accounting authority.
 - Explicit cancellation enters cancelling. The matching cancellation response
   ends in inhibited. Fault, disconnect, malformed input, identity mismatch,
@@ -73,7 +75,7 @@ It cannot measure position, load, independent retention, door state or passenger
 - The fixture uses a shared monotonic millisecond clock. Record acquisition
   separately from endpoint receipt. Reject samples before submission, from
   the future or beyond the caller-supplied freshness bound. Require fresh
-  arrival at opening and fresh opening at completion. Command expiry blocks
+  arrival at opening and fresh closure at completion. Command expiry blocks
   late progress. Query and cancellation remain possible after expiry.
   A heartbeat never establishes physical state. No wall-clock watchdog or
   production timeout is implied. Local protection must remain autonomous.
@@ -81,7 +83,7 @@ It cannot measure position, load, independent retention, door state or passenger
 ## Bounded replay and reconciliation
 
 One outstanding operation, one outstanding query, no waiting work queue.
-Each session retains eight command outcomes without eviction, at most two samples
+Each session retains eight command outcomes without eviction, at most four samples
 per outcome and the last message per sender. The fixture holds at most one
 delayed response. Busy or full admission fails closed without displacing records.
 A session-wide fault needs no free operation slot. Lookup scans at most eight
@@ -114,7 +116,7 @@ nominal progress, replay, lost responses, delayed and invalid evidence, capacity
 faults, cancellation, restart, clock and codec guards. It uses a 10 ms synthetic
 freshness window solely to exercise boundary cases.
 
-### Windows host results
+### Historical Windows host results (10E.2, revision 1)
 
 Final CTest runs passed 34/34 headless and 38/38 with Qt. Each included seven
 session groups, 1,158 existing hybrid checks and 16 execution boundary cases.
@@ -146,6 +148,8 @@ physical budgets and deployment remain open. No hardware readiness follows
 from these tests. Tasks 10E and 10F remain open.
 
 ## Task 10E.3 synthetic adapter
+
+Historical revision 1 behavior and evidence follow. See [10E.4](#task-10e4-execution-evidence-and-recovery) for current behavior.
 
 The [adapter](../src/synthetic_execution.cpp) implements the [provider interface](../src/hybrid_execution.hpp)
 by specializing MockCar only in the [test target](../tests/synthetic_execution_tests.cpp).
@@ -183,3 +187,32 @@ duplicate delivery and lost acceptance run matched the direct MockCar trace.
 Single-trip cases check delayed delivery, missing opening, changed floor, peer
 restart, disconnect and cancellation. Both builds also reproduced all four
 direct CLI traces from 3338c0b25bd26b7552a2a9701baee68f286c0d96 byte for byte.
+
+## Task 10E.4 execution evidence and recovery
+
+Revision 2 rejects revision 1 frames. Only the host fixture uses this protocol.
+Each visit now retains four samples instead of two. No change to the eight records,
+384-byte frame cap, single outstanding operation or one-poll delay buffer was needed.
+The [adapter](../src/synthetic_execution.cpp) takes visit purpose from the current plan
+head. MockCar remains the only source of synthetic controller facts.
+
+A validated opening can still establish destination time for the matching onboard
+passenger. Exit requires a separate transfer. Closure references that transfer,
+and completion references closure. Failed pickup is a transfer outcome without
+boarding credit. Only the existing coordinator may handle a confirmed refusal.
+Missing evidence never triggers a replacement dispatch. No passenger ID is sent.
+
+Samples must be fresh at delivery and nondecreasing in occurrence time. The first
+validated transfer and closure keep their original sequence and timestamps across
+duplicates. Historical transfer does not assert current physical state. A delayed
+batch is withheld until validated. A gap, conflict, changed boot or disconnection
+fails the session. An interrupted visit retains the outstanding plan and verified
+facts, even when exit was seen before closure was lost. Withhold the complete score.
+A deliberate rebind retains the ledger in memory and stays inhibited. There is
+no automatic replay, durable restart recovery or physical safety claim.
+
+Windows focused verification passed all four affected suites: eight protocol groups,
+36 synthetic provider cases, 16 execution boundary cases and 1,158 hybrid checks.
+The host session object measured 2,352 bytes excluding temporary storage. All four
+headless CLI traces matched the 10E.3 baseline byte for byte. The previous full
+35/35 headless and 39/39 Qt results apply to 10E.3 only.

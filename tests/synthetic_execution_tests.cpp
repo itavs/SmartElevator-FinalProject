@@ -34,6 +34,47 @@ void exercise(const SimulationConfig& cfg, const physical::mock::Config& profile
         }
     }
     const std::vector<Request> one{{"A",0,0,2}};
+    for (auto delivery : {Delivery::delayed_exit, Delivery::delayed_close, Delivery::lost_exit,
+                          Delivery::disconnect_exit, Delivery::lost_close, Delivery::restart_close}) {
+        Report report;
+        SyntheticExecution adapter(cfg, profile, Script::normal, report, delivery);
+        execute(cfg, one, policy, 70, nullptr, adapter, report);
+        const auto* pickup = adapter.ledger().find(1);
+        const auto* dest = adapter.ledger().find(2);
+        require(pickup && pickup->transfer && pickup->transfer->value == 1 && pickup->closure &&
+                pickup->stage == wire::Stage::completed, "Missing boarding or closure");
+        require(dest && dest->opening && adapter.dispatches() == 2, "Visit replay or missing opening");
+        const bool delayed = delivery == Delivery::delayed_exit || delivery == Delivery::delayed_close;
+        const bool exited = delivery != Delivery::lost_exit && delivery != Delivery::disconnect_exit;
+        const auto& trip = report.registry.trips().front();
+        require(trip.destination_s && trip.exit_s.has_value() == exited &&
+                dest->transfer.has_value() == exited && dest->closure.has_value() == delayed,
+                "Unsupported passenger transition");
+        unsigned credits = 0, exits = 0, closures = 0;
+        for (const auto& f : report.journal.records()) {
+            if (f.kind == EventKind::destination_complete) ++credits;
+            if (f.kind == EventKind::physical_exit) ++exits;
+            if (f.kind == EventKind::doors_closed) ++closures;
+            if (delayed && f.floor == 2 &&
+                (f.kind == EventKind::physical_exit || f.kind == EventKind::doors_closed)) {
+                const auto& sample = f.kind == EventKind::physical_exit ? dest->transfer : dest->closure;
+                require(sample && f.occurred_s == seconds(sample->occurred) &&
+                        f.observed_s == seconds(sample->received), "Transfer timestamp mismatch");
+            }
+        }
+        require(credits == 1 && exits == unsigned(exited) && closures == 1u + unsigned(delayed),
+                "Duplicate or missing service facts");
+        if (delayed) {
+            const auto& sample = delivery == Delivery::delayed_exit ? dest->transfer : dest->closure;
+            require(report.complete && report.evaluation.total_s == trip.destination_s &&
+                    sample->received > sample->occurred && dest->stage == wire::Stage::completed,
+                    "Delay changed score");
+        } else {
+            require(!report.complete && !report.evaluation.total_s && !report.mock_plan.work.empty() &&
+                    adapter.ledger().state() == wire::State::failed && dest->stage == wire::Stage::accepted,
+                    "Interrupted visit was discarded or credited");
+        }
+    }
     for (auto delivery : {Delivery::delayed_open, Delivery::lost_open, Delivery::conflict,
                           Delivery::restart, Delivery::disconnect, Delivery::normal}) {
         Report report;
@@ -79,7 +120,7 @@ int main(int argc, char** argv) try {
     const auto rows = take(loadRequestCsv(argv[3], cfg, 256, 256));
     for (auto policy : {AllocationPolicy::estimated_destination, AllocationPolicy::nearest_source})
         exercise(cfg, profile, rows, policy);
-    std::cout << "24 synthetic provider cases passed\n";
+    std::cout << "36 synthetic provider cases passed\n";
 } catch (const Error& e) {
     std::cerr << e.message << '\n';
     return 1;
