@@ -81,6 +81,8 @@ public:
             return history_[used_ - 1].command.expiry;
         return {};
     }
+    // Inspect only after an applied frame. Rejected sessions expose no new input.
+    const Message& lastApplied(Sender sender) const { return last_[sender == Sender::pc ? 0 : 1]; }
     bool awaitingStatus() const { return query_ != 0; }
 
 private:

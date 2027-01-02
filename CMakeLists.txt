@@ -86,6 +86,19 @@ target_link_libraries(simulate_hybrid PRIVATE hybrid_run pc_config request_csv)
 include(CTest)
 if(BUILD_TESTING)
   include(esp32/main/diagnostics/inventory.cmake)
+  add_library(execution_tcp_bench esp32/execution/main/execution_tcp.cpp
+      esp32/main/execution_channel.cpp esp32/main/readiness_metrics.cpp
+      esp32/main/inhibited_adapter.cpp src/tcp_visit.cpp)
+  target_include_directories(execution_tcp_bench PUBLIC esp32/execution/main esp32/main src "${CMAKE_CURRENT_BINARY_DIR}")
+  target_compile_definitions(execution_tcp_bench PUBLIC SMART_ELEVATOR_INHIBITED_BENCH=1)
+  target_link_libraries(execution_tcp_bench PUBLIC physical_controller execution_session allocation_tcp)
+  diagnostic_inventory(execution_tcp_bench)
+  add_executable(execution_bench_server tools/execution_bench_server.cpp)
+  target_link_libraries(execution_bench_server PRIVATE execution_tcp_bench)
+  add_executable(execution_tcp_tests tests/execution_tcp_tests.cpp)
+  target_link_libraries(execution_tcp_tests PRIVATE execution_tcp_bench Threads::Threads)
+  add_test(NAME execution_tcp_tests COMMAND execution_tcp_tests)
+  set_tests_properties(execution_tcp_tests PROPERTIES TIMEOUT 30)
   foreach(suite component_diagnostics_tests lcd1602_tests stepper_tests servo_tests)
     add_executable(${suite} tests/${suite}.cpp
       esp32/main/diagnostics/commands.cpp esp32/main/diagnostics/lcd1602.cpp

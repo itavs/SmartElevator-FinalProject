@@ -1,6 +1,8 @@
 # Task 10E.2 execution session
 
-**Host software, synthetic messages only. Physical motion authorization remains DENIED.**
+**Synthetic messages only. Physical motion authorization remains DENIED.**
+The original session tests run on the host. See the [10F.1 TCP bench](../esp32/README.md#task-10f1-execution-tcp-bench)
+for the isolated network binding.
 The [execution specification](HYBRID_INTERFACES.md#separate-execution-communication),
 [architecture](HYBRID_HLD.md) and [requirements](SRS.md) govern this increment.
 The [10E.1 coordinator](HYBRID_INTEGRATION.md#task-10e1-execution-boundary) uses MockCar directly by default. The optional GUI session scripts wrap that same mock. The new library has no actuator, socket, passenger model, journal writer
@@ -12,7 +14,7 @@ or allocation endpoint. Its test peer exercises protocol behavior without simula
 length prefix and UTF-8 frame functions. The execution API takes exactly one complete
 frame, up to 384 bytes including the prefix. It checks the declared length before
 invoking the shared decoder. A partial, concatenated, corrupt or unknown frame fails
-the session. Future stream assembly belongs outside this API.
+the session. The [execution channel](../esp32/main/execution_channel.cpp) assembles streams outside this API.
 
 Payload fields in order, separated by single ASCII spaces, with no trailing space:
 

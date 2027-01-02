@@ -216,6 +216,25 @@ Result<void> TcpSocket::send(std::string_view bytes, unsigned timeout) {
     }
     return std::monostate{};
 }
+Result<std::size_t> TcpSocket::readSome(char* buffer, std::size_t capacity, unsigned timeout) {
+    if (handle_ == -1 || !buffer || !capacity || capacity > 512)
+        return Error{ErrorCode::invalid_input, "Invalid stream read"};
+    const auto deadline = Clock::now() + std::chrono::milliseconds(timeout);
+    const auto raw = static_cast<Native>(handle_);
+    for (;;) {
+        auto ready = wait(raw, false, deadline, cancellation_);
+        if (auto* error = std::get_if<Error>(&ready)) {
+            close();
+            return *error;
+        }
+        const auto n = ::recv(raw, buffer, static_cast<int>(capacity), 0);
+        if (n < 0 && pending()) continue;
+        if (n > 0) return static_cast<std::size_t>(n);
+        close();
+        return Error{ErrorCode::io, "Stream closed or read failed"};
+    }
+}
+
 Result<std::string> TcpSocket::receive(unsigned timeout) {
     if (handle_ == -1)
         return Error{ErrorCode::io, "Socket is closed"};

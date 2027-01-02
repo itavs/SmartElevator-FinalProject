@@ -28,6 +28,11 @@ See the [Windows Hardware Control Center](docs/HARDWARE_CONTROL.md) for setup, m
 
 ## Available today
 
+[Execution TCP bench](esp32/README.md#task-10f1-execution-tcp-bench) uses a separate
+PC listener and an inhibited peer. Build with BUILD_TESTING=ON and run
+`ctest --test-dir <build> -R "^execution_tcp_tests$" --output-on-failure`
+for the loopback check. The existing simulator does not select this path.
+
 [Isolated ESP32-S3 bench](esp32/README.md#task-10e10a-integrated-bench) builds a separate
 offline image with a one-shot synthetic denial exercise and read-only UART reporting.
 The [10E.10B hardware smoke test](esp32/README.md#task-10e10b-hardware-smoke-test)

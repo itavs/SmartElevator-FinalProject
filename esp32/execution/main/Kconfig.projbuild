@@ -1,0 +1,19 @@
+menu "Inhibited execution TCP bench"
+config BENCH_SSID
+    string "Private Wi-Fi SSID"
+    default ""
+config BENCH_PASSWORD
+    string "Private Wi-Fi password"
+    default ""
+config BENCH_PC
+    string "PC private IPv4"
+    default ""
+config BENCH_PORT
+    int "Execution port"
+    range 1 65535
+    default 3334
+config BENCH_SESSION
+    int "Pre-agreed synthetic session token"
+    range 1 2147483647
+    default 1
+endmenu

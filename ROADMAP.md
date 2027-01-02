@@ -31,7 +31,7 @@ Task 10A records the native ESP-IDF direction. See the [hardware baseline](docs/
 | 10C. Native ESP-IDF adapters and diagnostics | 10B | [Isolated terminal and adapter sequence](docs/COMPONENT_DIAGNOSTICS.md#incremental-gates) | Check error handling, link coverage and disabled outputs | Review before bench access |
 | 10D. Individual component bench verification | Corresponding 10C increment and approved safeguards | Component records | Verify individual responses and failures without suspended loads | Review bench evidence |
 | 10E. Integrated ESP32 resource and timing verification | 10D | Combined workload measurements | Check timing, memory and fault margins | Review deployment feasibility |
-| 10F. PC and controller communication integration | 10E | Correlated execution and observation path | Check loss, replay, recovery and protocol separation | Accept communication evidence |
+| 10F. PC and controller communication integration | 10E.10B for 10F.1 only, 10E qualification still open | Correlated execution and observation path | Check loss, replay, recovery and protocol separation | Accept communication evidence |
 | 10G. Mechanical design and final configuration | 10F | Geometry, transmission, loads, protection and configuration | Review clearances, retention, isolation and power loss | Approve mechanical design separately |
 
 **10G preliminary record only.** The [existing structure](docs/HARDWARE_BASELINE.md#task-10g-preliminary-mechanical-baseline) has floors 0, 1 and 2 at nominal 0, 200 and 400 mm. The owner retains design and assembly decisions. Final review still depends on 10F. Tasks 10E, 10F and 10G remain open. Motion remains DENIED.
@@ -62,7 +62,14 @@ Main stack headroom reached a minimum of 9,424 bytes. Sustained workload margins
 live communication and integrated hardware qualification remain unverified.
 Tasks 10E/10F and OD7/OD9/OD10 remain open. Physical motion remains DENIED.
 
-**10E.9 software review.** [Execution communication](esp32/README.md#task-10e9-execution-channel) passed deterministic stream tests and an isolated ESP32-S3 archive build. Live transport and its runtime validation remain pending. Tasks 10E/10F and OD7/OD9/OD10 remain open. Physical motion remains DENIED.
+**10F.1 software scope.** The owner authorized [inhibited execution TCP](esp32/README.md#task-10f1-execution-tcp-bench)
+after the smoke test. Defer sustained synthetic workload testing to final
+integrated validation (Task 12). Carry the open 10E resource and timing gate
+through that review. This scheduling decision grants no hardware permission
+and waives no prerequisite for powered work. Live ESP32 communication remains
+unverified. Tasks 10E/10F and OD7/OD9/OD10 remain open. Motion remains DENIED.
+
+**10E.9 software review.** [Execution communication](esp32/README.md#task-10e9-execution-channel) passed deterministic stream tests and an isolated ESP32-S3 archive build. That review did not exercise sockets. Tasks 10E/10F and OD7/OD9/OD10 remain open. Physical motion remains DENIED.
 
 **10E.8 software review.** [Bounded instrumentation](esp32/README.md#task-10e8-readiness-metrics) compiled for ESP32-S3. Host timing inputs are synthetic. Runtime memory, timing and workload margins remain unverified. Tasks 10E/10F and OD7/OD9/OD10 remain open. Physical motion remains DENIED.
 
@@ -70,6 +77,6 @@ Tasks 10E/10F and OD7/OD9/OD10 remain open. Physical motion remains DENIED.
 
 | Milestone and scope | Depends on | Deliverable | Verification criterion | Owner gate |
 |---|---|---|---|---|
-| 11. Integrate and calibrate hardware | 10 and approved bench safeguards | Wiring, calibrated sensors, controller integration and resource measurements | Confirm safe inhibition, protection against descent, floor sensing, load scaling and timing under controlled conditions | Accept calibration and safety evidence before hybrid motion |
-| 12. Validate end-to-end hybrid operation | 9, 11 | Physical and virtual run records, fault results and acceptance matrix | Match actual confirmations to trips and GUI state. Recheck standalone EX3 modes and resource margins. | Accept physical evidence and residual limitations |
+| 11. Integrate and calibrate hardware | Task 10 prerequisites and approved bench safeguards, with only the sustained synthetic test deferred to Task 12 | Wiring, calibrated sensors, controller integration and resource measurements | Confirm safe inhibition, protection against descent, floor sensing, load scaling and timing under controlled conditions | Accept calibration and safety evidence before hybrid motion |
+| 12. Validate end-to-end hybrid operation | 9, 11 | Physical and virtual run records, fault results and acceptance matrix | Match actual confirmations to trips and GUI state. Recheck standalone EX3 modes and resource margins, including deferred 10E sustained synthetic load. | Accept physical evidence and residual limitations |
 | 13. Report results and prepare the final demonstration | 12 | Reproducible demonstration guide, results, limitations and evidence index | Rehearse the demonstration and review traceability and privacy of proposed materials | Approve final presentation and separately authorize publication |

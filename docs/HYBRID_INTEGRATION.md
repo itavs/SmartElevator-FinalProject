@@ -224,6 +224,8 @@ passengers still awaiting destination completion. The [report](../include/smarte
 evidence, batches, outstanding mock plan and registry for inspection. The [hybrid GUI](HYBRID_GUI.md) presents synthetic execution separately from commands.
 
 All OD1–OD10 and T1–T8 in the [SRS](SRS.md) remain open. In particular this single-process
-clock and stop-on-fault choice do not settle OD7 or OD9. No hybrid remote allocator, controller
-transport, calibration, mechanical retention, physical safety or combined ESP32-S3 feasibility
-has been verified. Tasks 10E and 10F remain open.
+clock and stop-on-fault choice do not settle OD7 or OD9. The [10F.1 TCP bench](../esp32/README.md#task-10f1-execution-tcp-bench) shares
+the command-only VisitPort with ExecutionProvider. It verifies receipt and rejection
+over host loopback without supplying observations or joining the simulator event loop.
+Live board transport, hybrid remote allocation, calibration, mechanical retention,
+physical safety and combined ESP32-S3 feasibility remain unverified. Tasks 10E and 10F remain open.

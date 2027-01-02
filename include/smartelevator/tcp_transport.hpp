@@ -17,6 +17,8 @@ class TcpSocket {
     static Result<TcpSocket> connect(const std::string &ipv4, std::uint16_t port, unsigned timeout_ms = 5000);
     Result<void> send(std::string_view frame, unsigned timeout_ms = 5000);
     Result<std::string> receive(unsigned timeout_ms = 5000);
+    // Dedicated stream consumers only. Never mix with decoded receive on a socket.
+    Result<std::size_t> readSome(char* buffer, std::size_t capacity, unsigned timeout_ms);
     void close();
     void setCancellation(std::shared_ptr<std::atomic<bool>> flag) { cancellation_ = std::move(flag); }
 

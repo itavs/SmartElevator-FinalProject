@@ -9,6 +9,12 @@ Work exclusively in this independent repository. The original SmartElevator-Ex3 
 - Write technical files, source, comments and commit messages in English. Report concisely in Hebrew. Minimize token use by consulting relevant sections first and summarizing evidence. Separate verified facts, proposals and unresolved decisions. Report changes, checks, failures, skips and the next approval gate.
 - Use focused changes and meaningful verification. Preserve existing CLI and GUI paths, generated and imported scenarios, local and remote modes, and diagnostic reports. Build in fresh ignored directories. Report unavailable prerequisites and distinguish software peers, simulated events, mock sensors and physical observations.
 
+## Project completion and validation policy
+
+- Prioritize the agreed academic deliverable: two virtual elevators and one physical elevator with working allocation, communication, control, visualization and evaluation. Keep mechanical design and assembly under owner control.
+- Reuse existing implementations, diagnostics and tests. Combine related changes and prefer focused end-to-end verification. Avoid redundant regressions, synthetic stress or endurance runs, new tooling and production qualification outside the approved scope.
+- Keep documentation concise and useful for operation and submission. Preserve required acceptance criteria, calibration, fault handling, safety gates and all authorization rules. Report gaps without assuming capabilities or waiving requirements.
+
 ## Inherited authority and invariants
 
 The private `I2SE_Exe3.docx.pdf` is the primary EX3 source. The owner-confirmed final class contract and verified lecturer clarifications govern its data conventions. Treat automated lecture summaries as secondary guidance. Preserve the original twelve tasks in sequence and use English paraphrases in public documentation. See [the crosswalk](docs/REQUIREMENTS_TRACEABILITY.md), [contract status](docs/CONTRACT_STATUS.md) and [design decisions](docs/DECISIONS.md). Keep lecturer guidance, project choices and future proposals distinct. Do not infer new academic requirements from EX3 or example values.

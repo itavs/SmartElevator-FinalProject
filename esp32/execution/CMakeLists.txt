@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.20)
+set(COMPONENTS main)
+set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../components")
+set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/../sdkconfig.defaults")
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(execution_tcp_bench)
+if(NOT IDF_VERSION_MAJOR EQUAL 5 OR NOT IDF_VERSION_MINOR EQUAL 5 OR NOT IDF_VERSION_PATCH EQUAL 6
+   OR NOT IDF_TARGET STREQUAL "esp32s3" OR CONFIG_ESP_MAIN_TASK_STACK_SIZE LESS 12288)
+    message(FATAL_ERROR "Require ESP-IDF 5.5.6, ESP32-S3 and 12288 main stack bytes")
+endif()

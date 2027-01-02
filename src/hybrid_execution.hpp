@@ -34,14 +34,18 @@ inline bool correlated(const physical::Visit& a, const physical::Visit& b) {
            a.context.profile == b.context.profile && a.floor == b.floor && a.expires_ms == b.expires_ms;
 }
 
-struct ExecutionProvider {
-    virtual ~ExecutionProvider() = default;
+// The denied TCP bench can exchange visits but cannot supply car observations.
+struct VisitPort {
+    virtual ~VisitPort() = default;
     virtual physical::Context context() const = 0;
-    virtual double next() const = 0; // Next PC knowledge boundary, even while idle.
-    virtual bool canSubmit(double now) const = 0;
     virtual Acknowledgment submit(const physical::Visit&) = 0;
     virtual Update poll() = 0;
     virtual void interrupt(double now) = 0;
+};
+
+struct ExecutionProvider : VisitPort {
+    virtual double next() const = 0; // Next PC knowledge boundary, even while idle.
+    virtual bool canSubmit(double now) const = 0;
     virtual physical::Millis acquired() const = 0;
     virtual ElevatorState observe(double now) const = 0;
     virtual ElevatorDisplay display(double now, View&) const = 0;

@@ -327,3 +327,75 @@ was performed. These timings exclude any live network exchange and do not
 measure allocator-only computation. One short run establishes neither sustained
 stability nor live communication readiness or integrated hardware qualification.
 Tasks 10E/10F and OD7/OD9/OD10 remain open.
+
+## Task 10F.1 execution TCP bench
+
+This separate [ESP-IDF project](execution/CMakeLists.txt) uses the EX3 station
+startup and TCP client with a dedicated execution stream. It has no allocator
+endpoint, diagnostic menu or native actuator drivers. Allocation still uses
+its original listener and protocol. Never share connections or bind both servers
+to the same address and port.
+
+### Offline preparation
+
+From the repository root in an activated ESP-IDF 5.5.6 shell, use a fresh ignored
+directory. The default build has empty Wi-Fi settings and refuses to start
+networking. Do not provision or deploy it without separate approval.
+
+```powershell
+$b = Join-Path $PWD 'build/f1-idf'
+python "$env:IDF_PATH/tools/idf.py" -C esp32/execution -B $b -D IDF_TARGET=esp32s3 -D "SDKCONFIG=$b/sdkconfig" build
+```
+
+On the PC build execution_bench_server and execution_tcp_tests with BUILD_TESTING=ON.
+The test opens its own ephemeral loopback listener. The standalone server defaults
+to 127.0.0.1:3334 and session 1. It accepts one connection within 60 seconds.
+For a later authorized private bench only, use
+`execution_bench_server PORT SESSION --bind-private RFC1918_IPV4`.
+Select an unused execution port, an explicit PC interface and a fresh positive
+session token up to 2147483647. Match BENCH_PC, BENCH_PORT and BENCH_SESSION in
+private build-local settings. Keep BENCH_SSID, BENCH_PASSWORD and any provisioned
+image private. CRC and binding checks provide no authentication or encryption.
+
+### What a successful exchange means
+
+The [PC visit port](../src/tcp_visit.cpp) implements only the command part of
+the hybrid execution boundary. It cannot provide observations, schedule a
+simulated car or generate service evidence. The simulator and GUI still use
+their existing providers. A separate bench process owns blocking socket waits.
+
+1. The PC sends HELLO and checks READY for the pre-agreed synthetic binding.
+   Run, boot, car, profile and tag are fixture tokens of 1, not hardware identity.
+2. Submit a single floor-zero pickup. RECEIVED is a receipt only.
+3. The ESP32 network task hands off one visit to a dedicated 6144-byte controller
+   task. It invokes the inhibited adapter without sensors and posts a denial
+   through a one-slot queue without waiting. The network owner waits up to 500 ms.
+   If the decision is unavailable, close without claiming a confirmed denial.
+4. After REJECTED, query the original command and require matching rejected STATUS.
+   Server success confirms rejection only. No accepted work, motion or passenger
+   completion is possible. The peer sends status once and closes.
+
+The [stream](execution/main/execution_tcp.cpp) uses the existing v2 channel,
+384-byte framed limit and eight-record session bound. Each expected message
+has a five-second budget and bounded read turns. Exact duplicates are ignored
+without re-dispatch. Local elapsed clocks and a 15-second visit expiry are
+bench conventions, not synchronized physical timing. Corruption, mismatches,
+timeouts and disconnects terminate the exchange. In-memory inspection can
+explicitly bind a newer session after disconnect but stays inhibited. There is
+no wire recovery, automatic retry, replay, fallback or durable restart ledger.
+
+### Verification scope
+
+The [TCP tests](../tests/execution_tcp_tests.cpp) use real loopback sockets
+and the same peer exchange as the firmware with an inline host denial callback.
+They cover receipt, correlated rejection and query, duplicate suppression,
+disconnect, inconsistent status, wrong binding, oversize and foreign frames,
+silence and inhibited inspection. The execution channel, hybrid execution and
+EX3 transport suites also passed.
+
+The ESP-IDF 5.5.6 build produced an unprovisioned 811,872-byte execution image
+with 724,128 bytes free in the configured partition. These are offline sizes.
+No board, Wi-Fi, FreeRTOS task handoff or physical output was exercised.
+The earlier smoke measurements belong to a different firmware. Sustained
+synthetic testing is deferred to final integrated validation. Tasks 10E/10F
+and OD7/OD9/OD10 remain open. Physical motion remains DENIED.
