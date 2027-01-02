@@ -80,7 +80,7 @@ void commands() {
     r.command("COMPONENTS","VL53L0X | temporarily unavailable");
     r.command("COMPONENTS","stepper 28BYJ-48 ULN2003 | bench tested (operator history) | driver present | not initialized | not verified live | disabled");
     CHECK(reply.find("lcd LCD1602 PCF8574T | bench tested (operator history) | driver present") != reply.npos);
-    CHECK(reply.find("servo SG90 | availability unconfirmed | driver not implemented") != reply.npos);
+    CHECK(reply.find("servo SG90 | bench tested (operator history) | driver not loaded") != reply.npos);
     r.command("STEPPER STOP","OK");
     r.command("RELEASE","OK");
     CHECK(!r.io.timer && !r.io.preparations && r.io.masks.empty());

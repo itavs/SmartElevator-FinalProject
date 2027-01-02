@@ -60,6 +60,76 @@ class ConsoleTests(unittest.TestCase):
         for cmd in MENUS["8"].commands:
             self.assertEqual(translate("8", cmd.lower()), cmd)
 
+    def test_servo_evidence_label(self):
+        menu = describe("2")
+        self.assertIn("Operator-confirmed movement", menu)
+        self.assertIn("No live detection or door feedback", menu)
+        self.assertIn("Calibration deferred to assembly", menu)
+
+    def test_servo(self):
+        for cmd in "INIT OPEN CLOSE CENTER TOGGLE STATUS RELEASE STOP".split():
+            self.assertEqual(translate("2", cmd.lower()), "SERVO " + cmd)
+        for cmd in ("OPEN 1", "PWM 1000", "RENEW", "TOGGLE\nOPEN"):
+            with self.assertRaises(ValueError):
+                translate("2", cmd)
+
+    def test_servo_ack_and_timeout(self):
+        link = self.link
+        ack = "OK servo commanded 1500 us, door position unknown"
+        link.received(ack)
+        link.send("SERVO INIT")
+        link.received("OK servo ready, no pulse")
+        self.now = 1
+        link.heartbeat()
+        self.assertEqual(self.port.writes, ["SERVO INIT"])
+        link.send("SERVO CENTER")
+        link.received(ack)
+        self.now = 1.5
+        link.heartbeat()
+        link.received("OK servo renewed")
+        self.now = 2
+        link.heartbeat()
+        self.assertEqual(self.port.writes.count("SERVO RENEW"), 2)
+        self.now = 3
+        link.heartbeat()
+        link.received(ack)
+        self.now = 4
+        link.heartbeat()
+        self.assertEqual(self.port.writes[-1], "SERVO RELEASE")
+
+    def test_servo_cannot_resume_from_stale_input(self):
+        ack = "OK servo commanded 2000 us, door position unknown"
+        for reason in ("SERVO expired, PWM released", "ERROR servo command failed",
+                       "Component Diagnostics ready. Send HELP."):
+            self.link.send("SERVO OPEN")
+            self.link.received(ack)
+            self.link.received(reason)
+            self.link.received(ack)
+            self.now += 1
+            self.link.heartbeat()
+        self.link.send("SERVO TOGGLE")
+        self.link.send("SERVO STOP")
+        self.link.received(ack)
+        self.now += 1
+        self.link.heartbeat()
+        self.link.disconnected("lost")
+        self.assertFalse(self.link.send("SERVO CENTER"))
+        self.assertNotIn("SERVO RENEW", self.port.writes)
+        self.assertEqual(self.port.writes[-1], "SERVO STOP")
+
+    def test_servo_release_on_exit(self):
+        for exit_cmd in ("exit", KeyboardInterrupt()):
+            port = Port()
+            inputs = iter(["2", "help", "init", "open", exit_cmd])
+            def read(_):
+                value = next(inputs)
+                if isinstance(value, KeyboardInterrupt):
+                    raise value
+                return value
+            run("mock", 115200, lambda *_: port, read, self.lines.append)
+            self.assertEqual(port.writes, ["SERVO INIT", "SERVO OPEN", "SERVO RELEASE"])
+            self.assertTrue(port.closed)
+
     def test_lcd(self):
         self.assertEqual(translate("3", "line1  Lift a "), "LCD LINE1  Lift a ")
         self.assertEqual(translate("3", "Line2 1234567890ABCDEF"), "LCD LINE2 1234567890ABCDEF")
@@ -69,7 +139,8 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(translate("3", "bAckLight off"), "LCD BACKLIGHT OFF")
 
     def test_future_components(self):
-        for key in "24567":
+        self.assertIn("5161AS available (owner), untested", describe("7"))
+        for key in "4567":
             self.assertIn("HELP", describe(key))
             for cmd in MENUS[key].commands:
                 with self.assertRaises(ValueError):
@@ -161,6 +232,7 @@ class ConsoleTests(unittest.TestCase):
         inputs = commands()
         run("mock", 115200, lambda *_: self.port, lambda _: next(inputs), self.lines.append)
         self.assertEqual(self.port.writes, ["STEPPER CW", "STEPPER STOP", "STEPPER RELEASE",
+                                            "SERVO OPEN", "SERVO RELEASE",
                                             "STEPPER CCW", "STEPPER STOP", "STEPPER RELEASE"])
         self.assertTrue(self.port.closed)
 

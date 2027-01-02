@@ -29,6 +29,7 @@ class Link:
         self.renew_at = None
         self.reply_due = None
         self.awaiting_start = False
+        self.cancel_servo()
         self.worker = threading.Thread(target=self.receive, daemon=True)
 
     def start(self):
@@ -43,6 +44,10 @@ class Link:
         self.renew_at = self.reply_due = None
         self.awaiting_start = False
 
+    def cancel_servo(self):
+        self.servo_pending = False
+        self.servo_renew_at = self.servo_reply_due = None
+
     def send(self, line):
         with self.lock:
             if self.closed.is_set():
@@ -51,7 +56,11 @@ class Link:
             try:
                 if line in ("STEPPER STOP", "STEPPER RELEASE"):
                     self.cancel_lease()
+                if line in ("SERVO STOP", "SERVO RELEASE"):
+                    self.cancel_servo()
                 self.write(line)
+                if line in ("SERVO OPEN", "SERVO CLOSE", "SERVO CENTER", "SERVO TOGGLE"):
+                    self.servo_pending = True
                 if line in ("STEPPER CW", "STEPPER CCW", "STEPPER START") and self.renew_at is None:
                     self.awaiting_start = True
                 return True
@@ -74,7 +83,17 @@ class Link:
     def heartbeat(self):
         with self.lock:
             now = self.clock()
-            if self.closed.is_set() or self.renew_at is None:
+            if self.closed.is_set():
+                return
+            if self.servo_reply_due is not None:
+                if now >= self.servo_reply_due:
+                    self.send("SERVO RELEASE")
+                    self.show("Servo renewal missing. Inspect PWM release before continuing.")
+            elif self.servo_renew_at is not None and now >= self.servo_renew_at:
+                self.write("SERVO RENEW")
+                self.servo_reply_due = now + 0.8
+                self.servo_renew_at = now + 0.5
+            if self.renew_at is None:
                 return
             if self.reply_due is not None:
                 if now >= self.reply_due:
@@ -91,6 +110,17 @@ class Link:
                 self.reply_due = None
             return
         with self.lock:
+            if line == "OK servo renewed":
+                self.servo_reply_due = None
+                return
+            if self.servo_pending and line.startswith("OK servo commanded "):
+                self.servo_pending = False
+                self.servo_renew_at = self.clock() + 0.5
+            elif line.startswith(("SERVO expired", "OK servo released", "ERROR servo",
+                                  "Component Diagnostics ready")):
+                self.cancel_servo()
+            elif line.startswith("ERROR"):
+                self.servo_pending = False
             # Never renew an earlier session just because a status was received.
             if self.awaiting_start and line.startswith("STEPPER running | continuous "):
                 self.renew_at = self.clock() + 0.5
@@ -121,6 +151,7 @@ class Link:
     def disconnected(self, error):
         with self.lock:
             self.cancel_lease()
+            self.cancel_servo()
             self.closed.set()
         self.show(f"Disconnected: {error}. No replay. Inspect hardware before RECONNECT.")
 
@@ -165,6 +196,8 @@ def run(port, baud, connect=open_uart, read=input, show=print):
             if cmd == "BACK":
                 if key == "1" and link:
                     link.release()
+                elif key == "2" and link:
+                    link.send("SERVO RELEASE")
                 key = ""
             elif not key and cmd in MENUS:
                 key = cmd
@@ -188,7 +221,10 @@ def run(port, baud, connect=open_uart, read=input, show=print):
     finally:
         if link:
             try:
-                link.release()
+                if key == "2":
+                    link.send("SERVO RELEASE")
+                else:
+                    link.release()
                 time.sleep(0.15)
             finally:
                 link.close()

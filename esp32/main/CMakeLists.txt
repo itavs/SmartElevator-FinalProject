@@ -8,10 +8,13 @@ if(CONFIG_SMART_ELEVATOR_COMPONENT_DIAGNOSTICS)
     endif()
     set(main_sources diagnostics/terminal.cpp diagnostics/system_info.cpp diagnostics/commands.cpp
         diagnostics/lcd1602.cpp diagnostics/idf_i2c.cpp
-        diagnostics/stepper.cpp diagnostics/idf_stepper.cpp)
+        diagnostics/stepper.cpp diagnostics/idf_stepper.cpp
+        diagnostics/servo.cpp diagnostics/idf_servo.cpp)
 endif()
+# ESP-IDF expands dependencies before the configuration selects the sources.
 idf_component_register(SRCS ${main_sources} INCLUDE_DIRS "."
-                       PRIV_REQUIRES allocation_core allocation_transport esp_wifi esp_netif esp_event nvs_flash esp_system heap freertos log esp_timer esp_app_format lwip spi_flash esp_psram esp_driver_uart esp_driver_i2c esp_driver_gpio)
+                       PRIV_REQUIRES allocation_core allocation_transport esp_wifi esp_netif esp_event nvs_flash esp_system heap freertos log esp_timer esp_app_format lwip spi_flash esp_psram esp_driver_uart esp_driver_i2c esp_driver_gpio
+                                     esp_driver_ledc esp_hw_support)
 if(CONFIG_SMART_ELEVATOR_COMPONENT_DIAGNOSTICS)
     include("${CMAKE_CURRENT_LIST_DIR}/diagnostics/inventory.cmake")
     diagnostic_inventory(${COMPONENT_LIB})

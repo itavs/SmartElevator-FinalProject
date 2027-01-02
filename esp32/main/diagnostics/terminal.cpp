@@ -1,6 +1,7 @@
 #include "commands.hpp"
 #include "lcd1602.hpp"
 #include "stepper.hpp"
+#include "servo.hpp"
 
 #include <cstdio>
 #include "driver/uart.h"
@@ -23,12 +24,15 @@ extern "C" void app_main() {
         return;
     }
     diagnostics::Lcd1602 lcd(diagnostics::sharedBus());
-    diagnostics::Terminal terminal(line, diagnostics::systemInfo, &lcd, &diagnostics::benchStepper());
+    auto& servo = diagnostics::benchServo();
+    diagnostics::Terminal terminal(line, diagnostics::systemInfo, &lcd, &diagnostics::benchStepper(), &servo);
     line("Component Diagnostics ready. Send HELP.");
     for (;;) {
         uart_event_t event{};
-        if (xQueueReceive(events, &event, pdMS_TO_TICKS(30000)) != pdTRUE) {
-            if (terminal.pending()) terminal.interrupt();
+        terminal.pollServo();
+        const bool active = servo.state() == diagnostics::ServoState::active;
+        if (xQueueReceive(events, &event, pdMS_TO_TICKS(active ? 50 : 30000)) != pdTRUE) {
+            if (!active && terminal.pending()) terminal.interrupt();
             continue;
         }
         // A saturated event queue can lose RX lengths. Reject the backlog.

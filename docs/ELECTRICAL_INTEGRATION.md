@@ -54,6 +54,8 @@ The diagram groups driver and motor power. The driver sinks winding current. Ver
 
 ### Servo
 
+[Independent SG90 verification](SG90_DIAGNOSTICS.md#operator-confirmed-movement) established functional movement only. The operator observation leaves waveform, supply current, thermal behavior and response to communication loss unqualified. Verify these separately before integration. Alignment, linkage, calibration and independent position feedback remain open.
+
 ~~~mermaid
 flowchart LR
   Branch[External servo supply] --> Protect[Qualified branch and local decoupling]
@@ -87,6 +89,8 @@ flowchart LR
 Budget LCD backlight and indicator demand alongside Wi-Fi transients. Do not route actuator return currents through display or sensor wiring. Check voltage drop, reset transients, EMI and brownout under future controlled conditions.
 
 ## Single digit current review
+
+The 5161AS is available according to the owner. The table above is a proposal. Package mapping, wiring, polarity, resistor selection and physical operation remain unverified.
 
 Direct GPIO is the preferred simple candidate only for a verified low-current digit. At 3.3 V establish LED forward voltage bounds at the proposed current and temperature, GPIO source/sink voltage under simultaneous load, resistor tolerance and required visibility. Size each series resistor conservatively using its minimum actual resistance and the maximum rail voltage. An upper bound for either polarity is (maximum rail voltage minus minimum LED forward voltage) divided by minimum resistance, assuming no beneficial driver drop. Check worst resistor dissipation, minimum brightness at low rail and maximum forward voltage, and current in each common terminal. Never use one common resistor.
 

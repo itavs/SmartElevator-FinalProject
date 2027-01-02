@@ -28,6 +28,36 @@ inline constexpr int controller = @controller@, sda = @sda@, scl = @scl@;
 inline constexpr unsigned frequencyHz = @frequencyHz@, lcdAddress = @lcdAddress@;
 }
 " @ONLY)
+    string(JSON servo GET "${data}" devices servo)
+    string(JSON pin GET "${servo}" gpio PWM)
+    string(JSON hz GET "${servo}" frequencyHz)
+    string(JSON bits GET "${servo}" resolutionBits)
+    foreach(position close center open)
+        string(JSON pulseType TYPE "${servo}" pulseUs ${position})
+        string(JSON ${position}Us GET "${servo}" pulseUs ${position})
+        if(NOT pulseType STREQUAL "NUMBER" OR NOT "${${position}Us}" MATCHES "^[12][0-9][0-9][0-9]$")
+            message(FATAL_ERROR "SG90 calibration requires integer microseconds")
+        endif()
+    endforeach()
+    foreach(property mode timer channel)
+        string(JSON ${property} GET "${data}" resources servoPwm ${property})
+    endforeach()
+    string(JSON owner GET "${servo}" owner)
+    # Independent setpoints within the approved envelope. Never expand it automatically.
+    if(NOT "${pin}/${hz}/${bits}" STREQUAL "4/50/14"
+       OR closeUs LESS 1000 OR openUs GREATER 2000
+       OR NOT closeUs LESS centerUs OR NOT centerUs LESS openUs
+       OR NOT "${owner}/${mode}/${timer}/${channel}" STREQUAL "servoPwm/lowSpeed/0/0")
+        message(FATAL_ERROR "Review SG90 pin, pulse limits and exclusive LEDC allocation")
+    endif()
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/servo_settings.hpp" CONTENT
+        "#pragma once
+namespace diagnostics::sg90 {
+inline constexpr unsigned gpio = @pin@, hz = @hz@, bits = @bits@;
+inline constexpr unsigned closeUs = @closeUs@, centerUs = @centerUs@, openUs = @openUs@;
+inline constexpr unsigned timer = @timer@, channel = @channel@;
+}
+" @ONLY)
     string(JSON motor GET "${data}" devices stepper)
     foreach(i RANGE 1 4)
         string(JSON pin${i} GET "${motor}" gpio IN${i})
@@ -69,8 +99,8 @@ inline constexpr unsigned incrementUs = @incrementUs@, defaultUs = @defaultUs@;
         endif()
         # Later owner evidence supersedes the frozen template's unknown digit status.
         if(key STREQUAL "digit")
-            set(availability unavailable)
-        elseif(key STREQUAL "stepper" OR key STREQUAL "lcd")
+            set(availability available)
+        elseif(key STREQUAL "stepper" OR key STREQUAL "lcd" OR key STREQUAL "servo")
             # Historical operator evidence only. No presence probe at build time or startup.
             set(availability confirmed)
         elseif(key STREQUAL "distance")
@@ -82,14 +112,14 @@ inline constexpr unsigned incrementUs = @incrementUs@, defaultUs = @defaultUs@;
         string(JSON model ERROR_VARIABLE missing GET "${device}" model)
         set(name "${key}")
         if(key STREQUAL "digit")
-            set(name "seven-segment")
+            set(name "seven-segment 5161AS")
         endif()
         if(model AND NOT missing)
             string(APPEND name " ${model}")
         endif()
         foreach(field driver sensor family expander)
             string(JSON extra ERROR_VARIABLE missing GET "${device}" ${field})
-            if(NOT missing)
+            if(NOT missing AND NOT (key STREQUAL "digit" AND field STREQUAL "family"))
                 string(APPEND name " ${extra}")
             endif()
         endforeach()
@@ -100,6 +130,9 @@ inline constexpr unsigned incrementUs = @incrementUs@, defaultUs = @defaultUs@;
             foreach(j RANGE ${end})
                 string(JSON signal MEMBER "${device}" gpio ${j})
                 string(JSON pin GET "${device}" gpio ${signal})
+                if(pin EQUAL 4 AND NOT key STREQUAL "servo")
+                    message(FATAL_ERROR "GPIO4 belongs exclusively to the servo")
+                endif()
                 string(APPEND pins "    \"${key}.${signal} = GPIO ${pin}\",\n")
             endforeach()
         endif()

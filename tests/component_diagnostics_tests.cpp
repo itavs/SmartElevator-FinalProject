@@ -69,14 +69,14 @@ int main() {
     CHECK(has("ESP32-S3 system | available (owner)"));
     CHECK(has("distance VL53L0X | temporarily unavailable"));
     CHECK(has("HX711 loadCell | unavailable"));
-    CHECK(has("seven-segment 5161AS/5161B | unavailable"));
+    CHECK(has("seven-segment 5161AS | available (owner), untested | driver not implemented"));
     for (auto part : {"SG90", "LCD1602", "VL53L0X", "28BYJ-48 ULN2003", "statusLeds",
                       "limits", "reed", "emergency"}) CHECK(has(part));
     CHECK(lines.size() == 11);
     for (const auto& s : lines) {
         if (s.find("ESP32-S3") == 0) continue;
         CHECK(s.find("not initialized | not verified live | disabled") != std::string::npos);
-        if (s.find("stepper ") == 0 || s.find("lcd ") == 0)
+        if (s.find("stepper ") == 0 || s.find("lcd ") == 0 || s.find("servo ") == 0)
             CHECK(s.find("bench tested (operator history) | driver not loaded") != std::string::npos);
         else
             CHECK(s.find("driver not implemented") != std::string::npos);

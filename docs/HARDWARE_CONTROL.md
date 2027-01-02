@@ -1,6 +1,6 @@
 # Interactive hardware control center
 
-**Tasks 10C.6 and 10D.6 are functionally complete for unloaded bench diagnostics.** The continuous firmware was deployed and tested. [Bench verification](#bench-verification) distinguishes board responses from operator observations. Elevator motion remains denied. This milestone grants no permission for lifting, combined powered testing or unattended operation.
+**Tasks 10C.6 and 10D.6 are functionally complete for unloaded bench diagnostics.** The stepper firmware was deployed and tested. Tasks 10C.5 and 10D.5 are functionally complete for [independent servo diagnostics](SG90_DIAGNOSTICS.md#operator-confirmed-movement). The operator confirmed command tests and physical movement. Menu 2 and the closure inventory display historical evidence without probing the servo. Physical response to communication loss remains open. Calibration is deferred to assembly. [Bench verification](#bench-verification) distinguishes board responses from operator observations. Elevator motion remains denied. This milestone grants no permission for lifting, combined powered testing or unattended operation.
 
 ## Launch after approval
 
@@ -22,21 +22,21 @@ Both flags are optional and default to the values shown. Use --help for offline 
 
 ## Operator reference
 
-Select a number and press Enter. Commands ignore case except LCD payloads. HELP prints the current menu. BACK returns to selection. EXIT, 0, EOF and Ctrl+C close the console. RECONNECT explicitly opens a new connection after failure. It returns to selection without replay. Closing the console or leaving the motor menu attempts STOP followed by RELEASE. These writes cannot confirm isolation. If disconnected, check hardware before reconnecting.
+Select a number and press Enter. Commands ignore case except LCD payloads. HELP prints the current menu. BACK returns to selection. EXIT, 0, EOF and Ctrl+C close the console. RECONNECT explicitly opens a new connection after failure. It returns to selection without replay. Leaving the stepper menu attempts STOP followed by RELEASE. Leaving the servo menu requests SERVO RELEASE, including on exit or keyboard interruption. Console exit elsewhere retains stepper cleanup. These writes cannot confirm isolation. If disconnected, check hardware before reconnecting.
 
 | Menu | Commands and meanings |
 |---|---|
 | 1 Stepper | CW and CCW start or change nominal direction. START resumes the last continuous direction (initially CW). FAST shortens and SLOW lengthens the interval by 250 us. NORMAL resets to 1500 us. STATUS shows state, phase count, configuration and estimated RPM. |
 | 1 Stepper controls | HOLD retains an already energized phase. STOP cancels and requests low. RELEASE requests low and clears a latch on successful cleanup. STEP FWD or STEP REV followed by count (1-256) and optional interval retains [bounded behavior](STEPPER_DIAGNOSTICS.md). |
-| 2 Servo (pending) | INIT with no movement, CLOSE 1000 us, CENTER 1500 us, OPEN 2000 us, TOGGLE between endpoints, STATUS for commanded pulse only, RELEASE resources. GPIO4, 50 Hz, 14 bits. No automatic centering or door position evidence. |
+| 2 Servo (bench tested) | INIT with no pulse, CLOSE 1000 us, CENTER 1500 us, OPEN 2000 us, TOGGLE from CLOSE to OPEN and otherwise to CLOSE, STATUS for commanded pulse only, STOP or RELEASE to stop PWM and release resources. GPIO4, 50 Hz, 14 bits. No automatic centering or door position evidence. |
 | 3 LCD | PROBE checks ACK, INIT initializes, TEST alternates patterns, LINE1 text and LINE2 text write 1-16 printable ASCII characters, CLEAR blanks, BACKLIGHT ON or BACKLIGHT OFF requests light, STATUS inspects, DEINIT releases. One separator follows LINE1 or LINE2. Additional spaces are payload. |
 | 4 Distance (temporarily unavailable) | PROBE, INIT, READ, START, STOP, INTERVAL ms (default 1000), LCD ON, LCD OFF, STATUS, DEINIT. Future continuous VL53L0X acquisition publishes samples independently of serial reporting and optional LCD refresh. Preserve mm and cm, timeout and out-of-range outcomes. The prototype's 20 ms budget, 200 ms timeout and 1-2000 mm window require driver verification. |
 | 5 Magnetic (pending) | READ active-low GPIO11 contact with pull-up, START or STOP monitoring, STATUS. |
 | 6 Weight (unavailable) | PROBE readiness, INIT, READ, TARE zero, CALIBRATE against reference, START or STOP reporting, STATUS, DEINIT. Both HX711 and load cell are absent. |
-| 7 Seven segment (unavailable) | INIT, DISPLAY digit (0-9), TEST segments, CLEAR, STATUS, DEINIT. |
+| 7 Seven segment (5161AS available, untested) | Reserved menu. All operations remain blocked. Wiring, pin mapping, resistors and physical operation are unverified. |
 | 8 System | PING connection, VERSION build, SYSTEM STATUS authorization, SYSTEM INFO platform, MEMORY heap and terminal stack, UPTIME microseconds, COMPONENTS inventory, GPIO MAP reservations. |
 
-The [menus](../tools/hardware_menus.py) reject unsupported operations locally. Extend a reserved menu only after its native driver and validation are approved. The stepper requires a released LCD registration. Keep peripherals physically isolated for individual tests. See the [electrical gates](ELECTRICAL_INTEGRATION.md).
+The [menus](../tools/hardware_menus.py) reject unsupported operations locally. Extend a reserved menu only after its native driver and validation are approved. The stepper requires a released LCD registration. End LCD and stepper sessions before servo INIT. After a position acknowledgement the console renews servo PWM every 0.5 s. Missing renewal replies trigger a release request after 0.8 s. The firmware checks a separate 2 s lease. Release cannot confirm mechanical stopping. Keep peripherals physically isolated for individual tests. See the [electrical gates](ELECTRICAL_INTEGRATION.md).
 
 Example inputs for separate future sessions, without implied results:
 
@@ -72,7 +72,7 @@ Enter commands individually under supervision. Verify actual direction with the 
 
 ## Protocol and failure handling
 
-The [Python client](../tools/hardware_control.py) reads asynchronously while the operator types. It writes ASCII lines to one port, prefixes motor and display commands with STEPPER and LCD respectively and sends system commands directly. Native HELP and STEPPER HELP list commands. No activation occurs on opening. Only the opt-in diagnostics firmware changes. The simulator, allocation protocol and physical controller do not participate.
+The [Python client](../tools/hardware_control.py) reads asynchronously while the operator types. It writes ASCII lines to one port, prefixes component commands with STEPPER, SERVO or LCD and sends system commands directly. Native HELP, STEPPER HELP and SERVO HELP list commands. No activation occurs on opening. Only the opt-in diagnostics firmware changes. The simulator, allocation protocol and physical controller do not participate.
 
 The [state machine](../esp32/main/diagnostics/stepper.cpp) owns continuous stepping on ESP32. CW increases and CCW decreases the eight-phase index modulo eight, starting from cursor zero at boot. Speed changes keep the pending phase deadline and update subsequent spacing. Reversals take the adjacent phase at the next tick without a ramp. The counter saturates at the unsigned maximum independently of the phase cursor. Estimated RPM is 60000000 / (4096 x interval_us), based on nominal gearing and the selected 1000-10000 us interval. It does not measure speed, torque or travel. Bounded and continuous commands cannot take over one another.
 
@@ -80,7 +80,7 @@ An explicit continuous start grants two seconds. After a running response the ho
 
 ## Software checks
 
-Build the [three firmware configurations](COMPONENT_DIAGNOSTICS.md#build-selection) in separate fresh directories. Run the host CTest suites and, separately, `python -B tests/test_hardware_control.py -v` with Python 3.10 or newer. The [console tests](../tests/test_hardware_control.py) use simulated serial I/O. The [phase tests](../tests/stepper_tests.cpp) inject a clock and output adapter. Neither measures an electrical signal.
+Build the [three firmware configurations](COMPONENT_DIAGNOSTICS.md#build-selection) in separate fresh directories. Run the host CTest suites and, separately, `python -B tests/test_hardware_control.py -v` with Python 3.10 or newer. The [console tests](../tests/test_hardware_control.py) use simulated serial I/O. The [servo tests](../tests/servo_tests.cpp) exercise PWM requests and interlocks with simulated devices. The [phase tests](../tests/stepper_tests.cpp) inject a clock and output adapter. Neither measures an electrical signal.
 
 ## Bench verification
 

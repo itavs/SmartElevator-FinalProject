@@ -1,6 +1,7 @@
 #include "commands.hpp"
 #include "lcd1602.hpp"
 #include "stepper.hpp"
+#include "servo.hpp"
 
 #include <cstdio>
 #include <inttypes.h>
@@ -52,18 +53,28 @@ std::string_view normalize(char* data, std::size_t length) {
 
 void describe(const Component& c, Output out) {
     const char* evidence = c.availability == Availability::confirmed ? "bench tested (operator history)" :
+        c.availability == Availability::available ? "available (owner), untested" :
         c.availability == Availability::temporary ? "temporarily unavailable" :
         c.availability == Availability::unavailable ? "unavailable" : "availability unconfirmed";
     const char* result = c.verification == Verification::faulted ? "faulted" :
         c.verification == Verification::verified ? "verified" : "not verified live";
     const char* driver = c.driver ? "driver present" :
         c.availability == Availability::confirmed ? "driver not loaded" : "driver not implemented";
+    const bool unknown = c.verification == Verification::faulted &&
+                         std::string_view(c.name).substr(0, 6) == "servo ";
     print(out, "%s | %s | %s | %s | %s | %s", c.name, evidence, driver,
           c.initialized ? "initialized" : "not initialized", result,
-          c.enabled ? "enabled" : "disabled");
+          unknown ? "output unknown" : c.enabled ? "enabled" : "disabled");
+}
+
+void Terminal::pollServo() {
+    if (servo_ && servo_->poll())
+        out_(servo_->reserved() ? "ERROR servo cleanup failed, isolate and retry SERVO RELEASE" :
+                                 "SERVO expired, PWM released, door position unknown");
 }
 
 void Terminal::interrupt() {
+    if (servo_ && servo_->reserved()) servoCommand("RELEASE");
     if (stepper_ && stepper_->status().running()) stepper_->stop(false);
     length_ = 0;
     discarding_ = true;
@@ -94,6 +105,7 @@ void Terminal::receive(char byte) {
     if (discarding_) return;
     if (length_ == limit || (byte != '\t' && (byte < ' ' || byte > '~'))) {
         if (stepper_ && stepper_->status().running()) stepper_->stop(false);
+        if (servo_ && servo_->reserved()) servoCommand("RELEASE");
         out_(length_ == limit ? "ERROR line too long" : "ERROR invalid byte");
         length_ = 0;
         discarding_ = true;
@@ -103,12 +115,18 @@ void Terminal::receive(char byte) {
 }
 
 void Terminal::dispatch(std::string_view cmd) {
+    pollServo();
     if (cmd.empty()) return;
     if (cmd == "PING") out_("PONG");
     else if (cmd == "HELP") {
         out_("HELP | VERSION | SYSTEM STATUS | SYSTEM INFO | MEMORY | UPTIME | COMPONENTS | GPIO MAP | PING");
         if (lcd_) out_("LCD PROBE | INIT | TEST | CLEAR | BACKLIGHT ON/OFF | LINE1/LINE2 <text> | STATUS | DEINIT");
         if (stepper_) stepCommand("HELP");
+        if (servo_) servoCommand("HELP");
+    } else if (servo_ && cmd.substr(0, 6) == "SERVO ") {
+        servoCommand(cmd.substr(6));
+    } else if (servo_ && servo_->reserved() && (cmd == "STOP" || cmd == "RELEASE")) {
+        servoCommand("RELEASE");
     } else if (stepper_ && (cmd == "STEPPER" || cmd.substr(0, 8) == "STEPPER " ||
                             cmd == "STOP" || cmd == "RELEASE" || cmd == "STATUS" ||
                             cmd == "CW" || cmd == "CCW" || cmd == "START" || cmd == "HOLD" ||
@@ -119,7 +137,7 @@ void Terminal::dispatch(std::string_view cmd) {
     } else if (cmd == "SYSTEM STATUS") {
         out_("Mode: COMPONENT_DIAGNOSTICS");
         out_("Controller: ESP32-S3");
-        out_(lcd_ ? "Elevator actuators: DISABLED" : "Hardware outputs: DISABLED");
+        out_((lcd_ || servo_) ? "Elevator actuators: DISABLED" : "Hardware outputs: DISABLED");
         out_("Motion authorization: DENIED");
         out_("System status: READY");
     } else if (cmd == "VERSION") {
@@ -148,10 +166,16 @@ void Terminal::dispatch(std::string_view cmd) {
                 device.enabled = state.running();
                 if (state.failed()) device.verification = Verification::faulted;
             }
+            if (servo_ && std::string_view(device.name).substr(0, 6) == "servo ") {
+                device.driver = true;
+                device.enabled = servo_->state() == ServoState::active;
+                device.initialized = device.enabled || servo_->state() == ServoState::ready;
+                if (servo_->state() == ServoState::fault) device.verification = Verification::faulted;
+            }
             describe(device, out_);
         }
     } else if (cmd == "GPIO MAP") {
-        out_("Template reservations only, electrical verification pending, actuators disabled");
+        out_("Template reservations only, electrical verification pending, elevator motion DENIED");
         for (const auto* pin : pins) out_(pin);
     } else {
         const auto verb = cmd.substr(0, cmd.find(' '));
@@ -163,6 +187,46 @@ void Terminal::dispatch(std::string_view cmd) {
         }
         out_("ERROR unknown command, see HELP");
     }
+}
+
+void Terminal::servoCommand(std::string_view cmd) {
+    if (cmd == "HELP") {
+        out_("SERVO INIT | OPEN | CLOSE | CENTER | TOGGLE | STATUS | STOP | RELEASE | HELP");
+        return out_("SERVO RENEW every 500 ms while commanding PWM. STOP releases PWM, no brake.");
+    }
+    if (cmd == "STATUS") {
+        const auto state = servo_->state();
+        const char* label = state == ServoState::fault ? "fault, output unknown" :
+            state == ServoState::active ? "PWM commanded" :
+            state == ServoState::ready ? "ready, no pulse" : "released";
+        print(out_, "SERVO %s | GPIO%u | %u Hz | %u bits | door position unknown | elevator motion DENIED",
+              label, sg90::gpio, sg90::hz, sg90::bits);
+        if (servo_->pulse()) print(out_, "Commanded pulse: %u us", servo_->pulse());
+        return;
+    }
+    if (cmd == "STOP" || cmd == "RELEASE") {
+        return out_(servo_->release() ? "OK servo released, door position unknown" :
+                    "ERROR servo cleanup failed, isolate and retry SERVO RELEASE");
+    }
+    if (cmd == "RENEW")
+        return out_(servo_->renew() ? "OK servo renewed" : "ERROR servo PWM inactive");
+    if (cmd == "INIT") {
+        if (servo_->state() == ServoState::fault) return out_("ERROR servo fault, inspect before RELEASE");
+        if (servo_->reserved()) return out_("OK servo already initialized, unchanged");
+        if (lcd_ && (lcd_->attached() || lcd_->fault())) return out_("ERROR LCD DEINIT required");
+        if (stepper_ && (stepper_->status().running() || stepper_->status().failed()))
+            return out_("ERROR release stepper first");
+        return out_(servo_->init() ? "OK servo ready, no pulse" : "ERROR servo initialization failed, inspect before RELEASE");
+    }
+    ServoPosition target;
+    if (cmd == "CLOSE") target = ServoPosition::close;
+    else if (cmd == "CENTER") target = ServoPosition::center;
+    else if (cmd == "OPEN") target = ServoPosition::open;
+    else if (cmd == "TOGGLE") target = ServoPosition::toggle;
+    else return out_("ERROR invalid servo command, see SERVO HELP");
+    if (!servo_->reserved()) return out_("ERROR SERVO INIT required");
+    if (!servo_->command(target)) return out_("ERROR servo command failed, inspect before RELEASE");
+    print(out_, "OK servo commanded %u us, door position unknown", servo_->pulse());
 }
 
 void Terminal::stepCommand(std::string_view cmd) {
@@ -193,6 +257,7 @@ void Terminal::stepCommand(std::string_view cmd) {
               s.emitted, s.count, s.intervalUs);
         return;
     }
+    if (servo_ && servo_->reserved()) return out_("ERROR SERVO RELEASE required");
     static constexpr struct { std::string_view name; Control action; } controls[] = {
         {"CW", Control::cw}, {"CCW", Control::ccw}, {"START", Control::resume},
         {"FAST", Control::faster}, {"SLOW", Control::slower}, {"NORMAL", Control::normal},
@@ -237,6 +302,7 @@ void Terminal::stepCommand(std::string_view cmd) {
 }
 
 void Terminal::lcdCommand(std::string_view cmd, std::string_view text) {
+    if (servo_ && servo_->reserved() && cmd != "LCD STATUS") return out_("ERROR SERVO RELEASE required");
     if (stepper_ && cmd != "LCD STATUS") {
         const auto state = stepper_->status();
         if (state.running() || state.failed()) return out_("ERROR release stepper first");

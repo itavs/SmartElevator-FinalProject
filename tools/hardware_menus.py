@@ -29,12 +29,13 @@ MENUS = {
         "RELEASE": "Request all low and clear fault after inspection",
         "STEP FWD|REV count [us]": "Bounded sequence, e.g. STEP FWD 8 10000",
     }, "STEPPER "),
-    "2": Menu("Servo Motor", "Unavailable: native driver pending verification. GPIO4, 50 Hz, 14 bits.", {
-        "INIT": "Reserve PWM with no motion",
-        "OPEN": "Command 2000 us", "CLOSE": "Command 1000 us",
-        "CENTER": "Command 1500 us", "TOGGLE": "Alternate endpoints",
+    "2": Menu("Servo Motor", "SG90 bench only. GPIO4, 50 Hz, 14 bits. Operator-confirmed movement. No live detection or door feedback. Calibration deferred to assembly.", {
+        "INIT": "Prepare timer without sending a pulse",
+        "OPEN": "Target +90 degrees from CENTER (default 2000 us)", "CLOSE": "Target -90 degrees from CENTER (default 1000 us)",
+        "CENTER": "Reference position (default 1500 us)", "TOGGLE": "CLOSE to OPEN, otherwise CLOSE",
         "STATUS": "Last command only, door position unknown", "RELEASE": "Release PWM",
-    }),
+        "STOP": "Release PWM, no mechanical brake",
+    }, "SERVO "),
     "3": Menu("LCD Display", "LCD1602 isolated patterns verified. Inspect actual text visually.", {
         "PROBE": "Check ACK at 0x27", "INIT": "Initialize the LCD",
         "TEST": "Alternate test patterns", "LINE1 text": "1-16 ASCII characters, e.g. LINE1 Lift A",
@@ -61,7 +62,7 @@ MENUS = {
         "START": "Monitor readings", "STOP": "Stop readings",
         "STATUS": "Show calibration state", "DEINIT": "Release converter",
     }),
-    "7": Menu("Seven Segment Display", "Unavailable. Driver not implemented.", {
+    "7": Menu("Seven Segment Display", "5161AS available (owner), untested. Wiring, pin mapping and resistors unverified. Driver not implemented.", {
         "INIT": "Prepare segments", "DISPLAY digit": "Show one digit, e.g. DISPLAY 5",
         "TEST": "Test segments", "CLEAR": "Blank display",
         "STATUS": "Show last command", "DEINIT": "Release pins",
