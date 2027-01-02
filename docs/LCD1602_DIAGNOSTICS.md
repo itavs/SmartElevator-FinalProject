@@ -63,6 +63,19 @@ All three builds retain the same partition table and the 8 MiB configuration wit
 
 **Limitations.** The initial probe and all five bus recreations emitted the I2C pull-up warning. ESP-IDF 5.5.6 logs this when internal pull-ups are disabled (esp_driver_i2c/i2c_master.c, lines 1068-1070). It does not measure external resistance. No transfer timeout or missing ACK was observed. The functional result supports the tested mapping and backlight polarity on this assembly only. Supply margin, idle voltages, resistance, rise times, current, long-term stability and 5 V compatibility were not measured. Missing-device and fault injection remain software evidence only. No other peripheral or shared-bus operation was tested.
 
+## Hardware Control Center regression
+
+The operator confirmed **10/10 manual functional checks** through the interactive Hardware Control Center during 10D.6 closure.
+
+| Function | Individually confirmed commands | Result |
+|---|---|---|
+| Detection and startup | PROBE, INIT | 2/2 passed |
+| Pattern and text | TEST, LINE1, LINE2 | 3/3 passed |
+| Backlight | BACKLIGHT OFF, BACKLIGHT ON | 2/2 passed |
+| Clear, inspect and release | CLEAR, STATUS, DEINIT | 3/3 passed |
+
+This report covers operator-observed LCD behavior with the continuous diagnostics image. It does not add electrical measurements, qualify shared-bus operation or establish simultaneous motor and LCD operation. The original 10D.2 observations and limitations remain separate.
+
 ## Electrical gate for future connections
 
 Follow the [electrical integration plan](ELECTRICAL_INTEGRATION.md). These are proposed connections for a separately approved test. No wiring or powered work is authorized by this document.

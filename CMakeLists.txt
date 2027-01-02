@@ -83,9 +83,10 @@ target_link_libraries(simulate_hybrid PRIVATE hybrid_run pc_config request_csv)
 include(CTest)
 if(BUILD_TESTING)
   include(esp32/main/diagnostics/inventory.cmake)
-  foreach(suite component_diagnostics_tests lcd1602_tests)
+  foreach(suite component_diagnostics_tests lcd1602_tests stepper_tests)
     add_executable(${suite} tests/${suite}.cpp
-      esp32/main/diagnostics/commands.cpp esp32/main/diagnostics/lcd1602.cpp)
+      esp32/main/diagnostics/commands.cpp esp32/main/diagnostics/lcd1602.cpp
+      esp32/main/diagnostics/stepper.cpp)
     target_include_directories(${suite} PRIVATE esp32/main/diagnostics)
     diagnostic_inventory(${suite})
     add_test(NAME ${suite} COMMAND ${suite})

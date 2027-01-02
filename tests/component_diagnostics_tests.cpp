@@ -67,6 +67,7 @@ int main() {
     CHECK(has("5000000000"));
     scenario("COMPONENTS\n");
     CHECK(has("ESP32-S3 system | available (owner)"));
+    CHECK(has("distance VL53L0X | temporarily unavailable"));
     CHECK(has("HX711 loadCell | unavailable"));
     CHECK(has("seven-segment 5161AS/5161B | unavailable"));
     for (auto part : {"SG90", "LCD1602", "VL53L0X", "28BYJ-48 ULN2003", "statusLeds",
@@ -74,7 +75,11 @@ int main() {
     CHECK(lines.size() == 11);
     for (const auto& s : lines) {
         if (s.find("ESP32-S3") == 0) continue;
-        CHECK(s.find("driver not implemented | not initialized | not verified | disabled") != std::string::npos);
+        CHECK(s.find("not initialized | not verified live | disabled") != std::string::npos);
+        if (s.find("stepper ") == 0 || s.find("lcd ") == 0)
+            CHECK(s.find("bench tested (operator history) | driver not loaded") != std::string::npos);
+        else
+            CHECK(s.find("driver not implemented") != std::string::npos);
     }
     scenario("GPIO MAP\n");
     CHECK(lines.size() == 24);

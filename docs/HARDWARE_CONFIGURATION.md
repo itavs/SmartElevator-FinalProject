@@ -47,7 +47,7 @@ Attach identity, configuration revision, firmware build, test identifier, timest
 
 ## Incremental acceptance gates for 10C–10F
 
-Implement and verify each confirmed component separately before combining it. No item below has been run under this plan. Powered tests require separate advance approval. Before **each combined powered test**, require passing individual records for every participant, matching configuration, bench protections and explicit owner confirmation. Failure or missing prerequisites block the affected combination only. Combined results cannot retroactively qualify an individual component.
+Implement and verify each confirmed component separately before combining it. This table preserves the original planning criteria. The [component records](COMPONENT_DIAGNOSTICS.md#incremental-gates) track individual verification. The owner advanced the stepper ahead of deferred ranging and servo work. Functional completion of 10C.6 and 10D.6 does not qualify the proposed ramp, electrical timing or integrated operation. Powered tests require separate advance approval. Before **each combined powered test**, require passing individual records for every participant, matching configuration, bench protections and explicit owner confirmation. Failure or missing prerequisites block the affected combination only. Combined results cannot retroactively qualify an individual component.
 
 | Order | Future check | Independent acceptance evidence |
 |---|---|---|
@@ -56,7 +56,7 @@ Implement and verify each confirmed component separately before combining it. No
 | 3 | VL53L0X alone | Verify identity, reference readings, status and age, missing target and timeout. Require an approved test tolerance before declaring accuracy. |
 | 4 | Shared LCD and range | After 2 and 3 and owner confirmation, show fresh data with independent rates. Delay or disconnect display and verify bounded acquisition or explicit invalidation. |
 | 5 | SG90 alone | On approved unloaded fixture, verify PWM and independently observed travel for each permitted command, cancellation and no startup centering. No door-service credit. |
-| 6 | 28BYJ-48 and ULN2003 when available | Check driver signals independently before coupling. Require owner confirmation for the motor/driver pairing. Verify actual unloaded direction, bounded phase counts, timing, ramp, abort and inhibit without suspended load. |
+| 6 | 28BYJ-48 and ULN2003 | Check driver signals independently before coupling. Require owner confirmation for the motor/driver pairing. Verify actual unloaded direction, bounded phase counts, timing, ramp, abort and inhibit without suspended load. |
 | 7 | Each available status LED | Verify channel identity, polarity, off state, individual indications and fault behavior. |
 | 8 | Combined electronics | Include only individually accepted participants. Check cross-talk, supply stability, resets, bus stalls, timing, memory and fault containment. Document exclusions. |
 | 9 | Simulator Wi-Fi | Verify communication separately with outputs inhibited before combining. Confirm protocol compatibility, decision correlation and explicit loss without fallback. No production authority in component diagnostics. |

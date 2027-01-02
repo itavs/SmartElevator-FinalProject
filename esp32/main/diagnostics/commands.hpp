@@ -22,7 +22,7 @@ SystemInfo systemInfo();
 using Output = void (*)(const char* line);
 using Snapshot = SystemInfo (*)();
 
-enum class Availability { planned, confirmed, unavailable };
+enum class Availability { planned, confirmed, unavailable, temporary };
 enum class Verification { unverified, verified, faulted };
 struct Component {
     const char* name;
@@ -35,21 +35,24 @@ struct Component {
 void describe(const Component& component, Output out);
 
 class Lcd1602;
+class Stepper;
 class Terminal {
 public:
     static constexpr std::size_t limit = 80;
-    Terminal(Output out, Snapshot snapshot, Lcd1602* lcd = nullptr)
-        : out_(out), snapshot_(snapshot), lcd_(lcd) {}
+    Terminal(Output out, Snapshot snapshot, Lcd1602* lcd = nullptr, Stepper* stepper = nullptr)
+        : out_(out), snapshot_(snapshot), lcd_(lcd), stepper_(stepper) {}
     void receive(char byte);
     void interrupt();
     bool pending() const { return length_ != 0; }
 
 private:
     void dispatch(std::string_view command);
+    void stepCommand(std::string_view command);
     void lcdCommand(std::string_view command, std::string_view text);
     Output out_;
     Snapshot snapshot_;
     Lcd1602* lcd_;
+    Stepper* stepper_;
     std::array<char, limit> line_{};
     std::size_t length_ = 0;
     bool discarding_ = false;

@@ -1,5 +1,6 @@
 #include "commands.hpp"
 #include "lcd1602.hpp"
+#include "stepper.hpp"
 
 #include <cstdio>
 #include <inttypes.h>
@@ -50,17 +51,20 @@ std::string_view normalize(char* data, std::size_t length) {
 } // namespace
 
 void describe(const Component& c, Output out) {
-    const char* evidence = c.availability == Availability::confirmed ? "available (owner)" :
-        c.availability == Availability::unavailable ? "unavailable" : "planned";
+    const char* evidence = c.availability == Availability::confirmed ? "bench tested (operator history)" :
+        c.availability == Availability::temporary ? "temporarily unavailable" :
+        c.availability == Availability::unavailable ? "unavailable" : "availability unconfirmed";
     const char* result = c.verification == Verification::faulted ? "faulted" :
-        c.verification == Verification::verified ? "verified" : "not verified";
-    print(out, "%s | %s | %s | %s | %s | %s", c.name, evidence,
-          c.driver ? "driver present" : "driver not implemented",
+        c.verification == Verification::verified ? "verified" : "not verified live";
+    const char* driver = c.driver ? "driver present" :
+        c.availability == Availability::confirmed ? "driver not loaded" : "driver not implemented";
+    print(out, "%s | %s | %s | %s | %s | %s", c.name, evidence, driver,
           c.initialized ? "initialized" : "not initialized", result,
           c.enabled ? "enabled" : "disabled");
 }
 
 void Terminal::interrupt() {
+    if (stepper_ && stepper_->status().running()) stepper_->stop(false);
     length_ = 0;
     discarding_ = true;
     out_("ERROR input interrupted, send newline to resync");
@@ -89,6 +93,7 @@ void Terminal::receive(char byte) {
     }
     if (discarding_) return;
     if (length_ == limit || (byte != '\t' && (byte < ' ' || byte > '~'))) {
+        if (stepper_ && stepper_->status().running()) stepper_->stop(false);
         out_(length_ == limit ? "ERROR line too long" : "ERROR invalid byte");
         length_ = 0;
         discarding_ = true;
@@ -103,6 +108,12 @@ void Terminal::dispatch(std::string_view cmd) {
     else if (cmd == "HELP") {
         out_("HELP | VERSION | SYSTEM STATUS | SYSTEM INFO | MEMORY | UPTIME | COMPONENTS | GPIO MAP | PING");
         if (lcd_) out_("LCD PROBE | INIT | TEST | CLEAR | BACKLIGHT ON/OFF | LINE1/LINE2 <text> | STATUS | DEINIT");
+        if (stepper_) stepCommand("HELP");
+    } else if (stepper_ && (cmd == "STEPPER" || cmd.substr(0, 8) == "STEPPER " ||
+                            cmd == "STOP" || cmd == "RELEASE" || cmd == "STATUS" ||
+                            cmd == "CW" || cmd == "CCW" || cmd == "START" || cmd == "HOLD" ||
+                            cmd == "NORMAL" || cmd == "FAST" || cmd == "SLOW")) {
+        stepCommand(cmd.substr(0, 8) == "STEPPER " ? cmd.substr(8) : cmd);
     } else if (cmd == "LCD" || cmd.substr(0, 4) == "LCD ") {
         lcdCommand(cmd, {});
     } else if (cmd == "SYSTEM STATUS") {
@@ -130,6 +141,13 @@ void Terminal::dispatch(std::string_view cmd) {
                 device.initialized = device.enabled = lcd_->ready();
                 if (lcd_->fault()) device.verification = Verification::faulted;
             }
+            if (stepper_ && std::string_view(device.name).substr(0, 8) == "stepper ") {
+                const auto state = stepper_->status();
+                device.driver = true;
+                device.initialized = state.configured;
+                device.enabled = state.running();
+                if (state.failed()) device.verification = Verification::faulted;
+            }
             describe(device, out_);
         }
     } else if (cmd == "GPIO MAP") {
@@ -147,7 +165,82 @@ void Terminal::dispatch(std::string_view cmd) {
     }
 }
 
+void Terminal::stepCommand(std::string_view cmd) {
+    if (cmd == "HELP") {
+        out_("STEPPER STEP FWD|REV <count> [interval_us] | STEPPER STOP | RELEASE | STATUS");
+        out_("CW | CCW | START resume | HOLD energized | FAST | SLOW | NORMAL | STOP | STATUS | HELP");
+        return out_("Unloaded bench only. STEPPER RENEW every 500 ms (lease 2 s). No brake.");
+    }
+    if (cmd == "STOP" || cmd == "RELEASE") {
+        if (!stepper_->stop(cmd == "RELEASE")) return out_("ERROR check STEPPER STATUS and isolation");
+        return out_("OK cancelled, zero output requested, physical state unknown");
+    }
+    if (cmd == "STATUS") {
+        const auto s = stepper_->status();
+        constexpr const char* labels[]{"idle", "running", "completed", "stopped", "released", "timeout", "fault", "holding", "expired"};
+        // RPM rounded to hundredths. The assumed gearing is not a measurement.
+        const auto divisor = 4096u * s.speed;
+        const unsigned rpm = static_cast<unsigned>((6000000000ULL + divisor / 2) / divisor);
+        print(out_, "Continuous setting %s | %u us | estimated RPM %u.%02u | mechanical direction unverified",
+              s.selected == Direction::forward ? "CW" : "CCW", s.speed, rpm / 100, rpm % 100);
+        if (s.continuous) {
+            return print(out_, "STEPPER %s | continuous %s | phase commands %u | interval %u us | position unknown | elevator motion DENIED",
+                         labels[static_cast<unsigned>(s.state)], s.direction == Direction::forward ? "CW" : "CCW",
+                         s.emitted, s.intervalUs);
+        }
+        print(out_, "STEPPER %s | %s | phase commands %u/%u | interval %u us | position unknown | elevator motion DENIED",
+              labels[static_cast<unsigned>(s.state)], s.direction == Direction::forward ? "FWD" : "REV",
+              s.emitted, s.count, s.intervalUs);
+        return;
+    }
+    static constexpr struct { std::string_view name; Control action; } controls[] = {
+        {"CW", Control::cw}, {"CCW", Control::ccw}, {"START", Control::resume},
+        {"FAST", Control::faster}, {"SLOW", Control::slower}, {"NORMAL", Control::normal},
+        {"HOLD", Control::hold}, {"RENEW", Control::renew}
+    };
+    for (const auto& entry : controls) {
+        if (cmd != entry.name) continue;
+        if (lcd_ && (lcd_->attached() || lcd_->fault())) return out_("ERROR LCD DEINIT required");
+        if (!stepper_->control(entry.action)) {
+            if (stepper_->status().failed()) return out_("ERROR stepper fault or expired lease, inspect before RELEASE");
+            return out_("ERROR incompatible state or no active phase");
+        }
+        if (cmd == "RENEW") return out_("OK lease renewed");
+        if (cmd == "HOLD") out_("OK holding energized phase, no brake");
+        else out_("OK stepper control");
+        return stepCommand("STATUS");
+    }
+    const auto invalid = "ERROR STEPPER STEP FWD|REV 1..256 [1000..10000 us in 250 us increments]";
+    const bool forward = cmd.substr(0, 9) == "STEP FWD ";
+    if (!forward && cmd.substr(0, 9) != "STEP REV ") return out_(invalid);
+    cmd.remove_prefix(9);
+    const auto number = [](std::string_view token, unsigned& value) {
+        if (token.empty() || token.size() > 5) return false;
+        value = 0;
+        for (char c : token) {
+            if (c < '0' || c > '9') return false;
+            value = value * 10 + (c - '0');
+        }
+        return true;
+    };
+    unsigned count = 0, interval = motor::defaultUs;
+    const auto split = cmd.find(' ');
+    if (!number(cmd.substr(0, split), count) ||
+        (split != cmd.npos && !number(cmd.substr(split + 1), interval))) return out_(invalid);
+    if (lcd_ && (lcd_->attached() || lcd_->fault())) return out_("ERROR LCD DEINIT required");
+    if (!stepper_->start(forward ? Direction::forward : Direction::reverse, count, interval)) {
+        const auto s = stepper_->status();
+        if (s.failed()) return out_("ERROR stepper fault or timeout, inspect before RELEASE");
+        return out_(s.running() ? "ERROR stepper busy" : invalid);
+    }
+    out_("OK bounded step sequence accepted, position unknown");
+}
+
 void Terminal::lcdCommand(std::string_view cmd, std::string_view text) {
+    if (stepper_ && cmd != "LCD STATUS") {
+        const auto state = stepper_->status();
+        if (state.running() || state.failed()) return out_("ERROR release stepper first");
+    }
     if (!lcd_) return out_("ERROR LCD unavailable");
     if (cmd == "LCD STATUS") {
         print(out_, "LCD: %s | device: %s | backlight command: %s | visual verification pending",

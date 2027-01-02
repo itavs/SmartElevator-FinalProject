@@ -28,6 +28,29 @@ inline constexpr int controller = @controller@, sda = @sda@, scl = @scl@;
 inline constexpr unsigned frequencyHz = @frequencyHz@, lcdAddress = @lcdAddress@;
 }
 " @ONLY)
+    string(JSON motor GET "${data}" devices stepper)
+    foreach(i RANGE 1 4)
+        string(JSON pin${i} GET "${motor}" gpio IN${i})
+    endforeach()
+    foreach(key min max increment default)
+        string(JSON ${key}Us GET "${motor}" intervalUs ${key})
+    endforeach()
+    string(JSON phases GET "${motor}" halfStepMasks)
+    string(REGEX REPLACE "[^0-9,-]" "" masks "${phases}")
+    if(NOT "${pin1},${pin2},${pin3},${pin4}" STREQUAL "5,6,7,8"
+       OR NOT masks STREQUAL "1,3,2,6,4,12,8,9"
+       OR NOT "${minUs}/${maxUs}/${incrementUs}/${defaultUs}" STREQUAL "1000/10000/250/1500")
+        message(FATAL_ERROR "Review stepper diagnostics against the new hardware template")
+    endif()
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/stepper_settings.hpp" CONTENT
+        "#pragma once
+namespace diagnostics::motor {
+inline constexpr int pins[] = {@pin1@, @pin2@, @pin3@, @pin4@};
+inline constexpr unsigned phases[] = {@masks@};
+inline constexpr unsigned minUs = @minUs@, maxUs = @maxUs@;
+inline constexpr unsigned incrementUs = @incrementUs@, defaultUs = @defaultUs@;
+}
+" @ONLY)
     set(rows "")
     set(pins "")
     foreach(signal sda scl)
@@ -47,6 +70,12 @@ inline constexpr unsigned frequencyHz = @frequencyHz@, lcdAddress = @lcdAddress@
         # Later owner evidence supersedes the frozen template's unknown digit status.
         if(key STREQUAL "digit")
             set(availability unavailable)
+        elseif(key STREQUAL "stepper" OR key STREQUAL "lcd")
+            # Historical operator evidence only. No presence probe at build time or startup.
+            set(availability confirmed)
+        elseif(key STREQUAL "distance")
+            # Owner update: connections are being soldered. Keep the reserved bus and address.
+            set(availability temporary)
         elseif(availability STREQUAL "")
             set(availability planned)
         endif()

@@ -47,12 +47,12 @@ The [defaults](../esp32/sdkconfig.defaults) retain the 8 MiB image configuration
 - [Portable parser and dispatch](../esp32/main/diagnostics/commands.cpp) use an 80-byte line buffer, a bounded formatter, an output callback and a [snapshot interface](../esp32/main/diagnostics/commands.hpp). ASCII commands ignore case, extra spaces and tabs. CR, LF and CRLF terminate lines. Blank lines are silent. Unknown commands and invalid arguments have distinct errors. Invalid bytes or an 81st byte invalidate the entire line through the next delimiter.
 - [SDK observations](../esp32/main/diagnostics/system_info.cpp) use the application descriptor, chip and flash queries, heap capabilities, FreeRTOS and the system timer. Failed size queries report unknown. Internal heap statistics cover byte-addressable internal memory. The minimum is the SDK aggregate of region minima. The stack watermark is the smallest remaining task stack observed so far.
 - [Build-time inventory](../esp32/main/diagnostics/inventory.cmake) projects labels and pin reservations from the [inhibited template](../config/esp32_hardware.template.json). It does not load an operational profile. The template's component mode flag remains false. Only the dedicated build selects this terminal. The owner subsequently confirmed **seven-segment display, HX711 and load cell unavailable**. The registry overrides the digit's unknown availability and retains all pin reservations. No detection, initialization or driver is required for these devices. Missing devices cannot satisfy operational safety checks.
-- Board availability is owner evidence. External devices with unknown availability are planned only. Availability, driver presence, initialization, verification outcome and enablement are separate. Verified and faulted are supported states exercised with synthetic data only. The terminal cannot establish visual verification without owner observations.
+- COMPONENTS reports operator bench history for the LCD and stepper separately from driver presence, initialization, faults and enablement. The build records those historical checks as static labels. It does not detect attached devices or qualify the current wiring. An unimplemented driver is distinct from unavailable hardware. The VL53L0X remains temporarily unavailable. The SG90 driver is pending and its presence is unconfirmed.
 - The inherited SDK build graph still compiles shared dependencies. The component entry point starts no network, allocator, simulator, controller, motor, servo, display or sensor. At startup it neither configures nor writes external device pins. Only an explicit LCD PROBE or LCD INIT can start I2C in 10C.2. This source property does not establish electrical levels during reset or prove hardware isolation.
 
 | Input | Expected reply |
 |---|---|
-| HELP | Nine original commands and the [LCD group](LCD1602_DIAGNOSTICS.md#console) in 10C.2 |
+| HELP | Original system commands, the [LCD group](LCD1602_DIAGNOSTICS.md#console) and the [stepper group](HARDWARE_CONTROL.md#operator-reference) in 10C.6 |
 | VERSION | Build version and ESP-IDF version |
 | SYSTEM STATUS | COMPONENT_DIAGNOSTICS, ESP32-S3, elevator actuators DISABLED, motion DENIED, READY |
 | SYSTEM INFO | Model, revision, cores, configured CPU clock, configured and detected flash, PSRAM status and interface |
@@ -117,6 +117,12 @@ python $idf -C esp32 -B $b -p $port monitor
 5. Require the ready banner, stable boot and PONG. Exercise every table row, repeated MEMORY and increasing UPTIME. Verify reservations, unavailable entries and inhibited outputs. Record startup, firmware hash, command replies and any resets privately. No Wi-Fi or simulator should be needed.
 6. Test blank input, mixed case, invalid arguments, unsupported motion text, an overlong line beginning with PING, stale partial input and reconnection. Require recovery without executing a truncated command. If garbled, verify bridge, baud, terminal line ending and exclusive access. If a different application starts, stop and check the selected artifact. Never use an automatic full flash as a fallback.
 
+## Stepper functional closure
+
+Tasks 10C.6 and 10D.6 are functionally complete for unloaded bench diagnostics. See the [isolated board evidence](HARDWARE_CONTROL.md#bench-verification), [operator-confirmed motor results](STEPPER_DIAGNOSTICS.md#operator-confirmed-continuous-operation) and [LCD regression](LCD1602_DIAGNOSTICS.md#hardware-control-center-regression). Electrical and mechanical qualification remain open. Elevator motion is denied.
+
+See [isolated stepper diagnostics](STEPPER_DIAGNOSTICS.md) for bounded commands and earlier hardware observations. The [control center](HARDWARE_CONTROL.md) adds continuous commands and local lease enforcement in the new build only. In this build, HELP includes STEPPER. SYSTEM STATUS reports the disabled elevator path. Use STEPPER STATUS for the independent bench output state. The VL53L0X is temporarily unavailable during soldering. Keep its I2C0 reservation at 0x29 on GPIO 17 and 18. The owner selected 10C.6 ahead of the deferred sensor work. The numbering below identifies gates, not permission to operate the hardware.
+
 ## Incremental gates
 
 Each step requires separate implementation approval and its own supervised Task 10D evidence under the [electrical plan](ELECTRICAL_INTEGRATION.md) and [acceptance criteria](HARDWARE_CONFIGURATION.md). Stop on missing safeguards. Require owner confirmation and individual passes before each combined powered test.
@@ -125,10 +131,10 @@ Each step requires separate implementation approval and its own supervised Task 
 |---|---|---|
 | 10C.1 | Isolated diagnostics | Startup, command checklist, recovery, inhibition |
 | 10C.2 | [LCD1602](LCD1602_DIAGNOSTICS.md) | Known text, clear and missing display |
-| 10C.3 | VL53L0X | Reference distances, invalid readings and timeout |
-| 10C.4 | Shared LCD and ranging | Both individual passes first, independent intervals, bus fault isolation |
-| 10C.5 | SG90 | Isolated unloaded response and inhibition under approved limits |
-| 10C.6 | 28BYJ-48 and ULN2003 | If available, unloaded phase sequence, stop and isolation |
+| 10C.3 | VL53L0X (temporarily unavailable, soldering) | Deferred with 10D.3. Reference distances, invalid readings and timeout |
+| 10C.4 | Shared LCD and ranging (deferred) | Both individual passes first, independent intervals, bus fault isolation |
+| 10C.5 | SG90, pending approval | 10D.5 independent unloaded response and inhibition under approved limits, separately authorized |
+| 10C.6 | [28BYJ-48 and ULN2003](STEPPER_DIAGNOSTICS.md) | 10D.6 complete for unloaded functional checks only |
 | 10C.7 | Available status LEDs | Individual polarity, indication and off state |
 | 10C.8 | Other confirmed devices | Separate input, disconnect and failure tests per device |
 

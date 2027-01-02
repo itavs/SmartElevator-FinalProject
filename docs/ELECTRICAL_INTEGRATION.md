@@ -39,6 +39,8 @@ Use mutually exclusive supply paths unless the actual carrier has a verified pow
 
 ### Stepper and driver
 
+The [10D.6 unloaded functional checks](STEPPER_DIAGNOSTICS.md#operator-confirmed-continuous-operation) include visible rotation and stopping after host termination. They do not qualify the reported 5Vin arrangement, verify the proposed power domain below or establish mechanical retention. Supply current, thermal endurance and signal timing remain open. No elevator motion is authorized.
+
 ~~~mermaid
 flowchart LR
   Supply[External nominal 5 V branch] --> Gate[Independent protection and isolation]

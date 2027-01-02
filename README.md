@@ -8,7 +8,7 @@ The goal is to demonstrate one dispatch system serving two simulated cars on the
 
 Task 10A is approved and complete. The [hardware baseline](docs/HARDWARE_BASELINE.md) preserves the reference connections and distinguishes candidate components from qualified hardware. The [native ESP-IDF review](docs/TASK10A_NATIVE_ESP_IDF_REVIEW.md) records isolated compile results. The [requirements impact assessment](docs/HARDWARE_REQUIREMENTS_IMPACT.md) and [pre-mechanical integration plan](docs/PRE_MECHANICAL_INTEGRATION_PLAN.md) define remaining gates.
 
-ESP-IDF v5.5.6 with C++17 and FreeRTOS remains the only firmware platform. The Arduino prototypes serve as references only. No actuator integration or mechanical design has started. Task 10B is complete as a provisional planning baseline.
+ESP-IDF v5.5.6 with C++17 and FreeRTOS remains the only firmware platform. The Arduino prototypes serve as references only. Production elevator actuation and mechanical integration remain outside component diagnostics. Task 10B is complete as a provisional planning baseline.
 
 ## Task 10B configuration planning
 
@@ -21,6 +21,10 @@ See the [offline build, terminal commands and supervised verification checklist]
 ## Task 10C.2 LCD1602 diagnostics
 
 The [isolated LCD1602 bench results](docs/LCD1602_DIAGNOSTICS.md#physical-results) are approved for the tested configuration. Only explicit LCD PROBE or LCD INIT can start I2C. The owner confirmed the displayed patterns. Electrical margins and shared operation remain unverified.
+
+## Isolated stepper diagnostics
+
+See the [Windows Hardware Control Center](docs/HARDWARE_CONTROL.md) for setup, menus and command examples. With the ESP-IDF Python environment active, run `python tools/hardware_control.py --port COM7 --baud 115200` from the repository root after approval. Tasks 10C.6 and 10D.6 are functionally complete for unloaded bench diagnostics. The operator confirmed [continuous stepper control and stopping on console loss](docs/STEPPER_DIAGNOSTICS.md#operator-confirmed-continuous-operation) and [all ten LCD checks](docs/LCD1602_DIAGNOSTICS.md#hardware-control-center-regression). Electrical and mechanical qualification remain open. Elevator motion is denied. Independent SG90 work (10C.5 and 10D.5) awaits approval. The VL53L0X is temporarily unavailable while its connections are soldered. Its implementation and physical verification are deferred with all reservations preserved.
 
 ## Available today
 

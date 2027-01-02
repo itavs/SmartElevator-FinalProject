@@ -1,5 +1,6 @@
 #include "commands.hpp"
 #include "lcd1602.hpp"
+#include "stepper.hpp"
 
 #include <cstdio>
 #include "driver/uart.h"
@@ -22,7 +23,7 @@ extern "C" void app_main() {
         return;
     }
     diagnostics::Lcd1602 lcd(diagnostics::sharedBus());
-    diagnostics::Terminal terminal(line, diagnostics::systemInfo, &lcd);
+    diagnostics::Terminal terminal(line, diagnostics::systemInfo, &lcd, &diagnostics::benchStepper());
     line("Component Diagnostics ready. Send HELP.");
     for (;;) {
         uart_event_t event{};
