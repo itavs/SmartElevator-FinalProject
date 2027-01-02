@@ -24,7 +24,7 @@ The checks below identify the evidence needed when devices are selected, changed
 | FR-03 | Separate motion execution | Correlate each local visit to the PC schedule. Reject reordered authority. |
 | FR-04 | Capacity refusal | Retain the accepted attempt and original clock across a fresh retry ID. |
 | FR-05 | Arrival timestamp | Map confirmed destination-open evidence to the agreed clock once. Recompute the original cohort independently. |
-| FR-06 | Five-floor model candidate | Demonstrate actual service by all three cars without overrides in a later model run. |
+| FR-06 | Three-floor physical baseline (0, 1, 2) | Demonstrate actual service by all three cars without overrides in a later model run. |
 | FR-07 | Weight cannot identify a passenger | Approve correlated boarding evidence under OD6. Test absent and wrong-trip confirmations. |
 | FR-08 | Range and door required together | Withhold completion until the assigned zone and open-for-alighting state are confirmed. |
 | FR-09 | Door opening precedes exit | Release capacity exactly once on confirmed exit. Inject delayed and duplicate evidence. |

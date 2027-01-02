@@ -2,7 +2,7 @@
   "meta": {
     "version": "1.0",
     "profile": "pending-model",
-    "revision": 1,
+    "revision": 2,
     "mode": "template",
     "origin": "unresolved",
     "elevator": null,
@@ -23,7 +23,20 @@
   "geometry": {
     "origin": null,
     "positive": null,
-    "floors": null,
+    "floors": [
+      {
+        "id": 0,
+        "mm": 0
+      },
+      {
+        "id": 1,
+        "mm": 200
+      },
+      {
+        "id": 2,
+        "mm": 400
+      }
+    ],
     "start": null,
     "minMm": null,
     "maxMm": null,

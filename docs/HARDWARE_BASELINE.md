@@ -15,7 +15,24 @@
 
 Keep ESP-IDF v5.5.6, ESP32-S3, C++17 and FreeRTOS. Preserve allocation_core, allocation_transport, Wi-Fi/TCP, diagnostic and communication modes, existing EX3 contracts and standalone operation. Arduino sketches inform behavior only. Neither Arduino Core nor PlatformIO is part of this design.
 
-The physical planning envelope has **five provisional landings labeled 0 through 4**. Four intervals of 100–150 mm imply 400–600 mm between extreme landings. This excludes any additional end clearances. Retain an explicit configurable height for each floor, datum, orientation, travel bounds, tolerances, transmission, steps per unit, directional compensation, acceleration, payload, sensor transforms and calibration revision. No fixed gear ratio, lift geometry or capacity is selected. The [four-floor regression fixture](../examples/hybrid-config.json) and [mock profile](../config/physical_elevator.mock.json) stay unchanged. Earlier four-floor and geared DC motor proposals remain historical options, not constraints on the physical design.
+## Task 10G preliminary mechanical baseline
+
+The owner reports an existing shaft and cabin with an SG90 mounted on the cabin roof. The remaining components have yet to be installed. Mounting alone establishes neither door position nor working linkage.
+
+| Source | Quantity | Planning value |
+|---|---|---|
+| Owner, approximate | Shaft height, width, depth | 760 mm, 238 mm, 210 mm respectively |
+| Owner, approximate | Cabin depth | 200 mm |
+| Visual estimate only | Cabin width | 180-200 mm |
+| Visual estimate only | Cabin height | 230-260 mm |
+| Owner, nominal design | Floor labels and positions | 0 at 0 mm, 1 at 200 mm, 2 at 400 mm |
+| Nominal design | Landing spacing and total travel | Two 200 mm intervals, 400 mm total |
+
+This replaces the earlier five-landing physical assumption. The [non-operational template](../config/physical_elevator.template.json) records only the nominal floor map. Zero is a planning reference. Neither the sensor datum nor the starting floor has been established. The 400 mm span excludes stopping margins and cannot define travel limits. No dimension is a calibrated operational measurement or proof of clearance.
+
+The owner retains control of mechanical design, component placement, lifting mechanism and assembly. Verify the actual cabin envelope including roof hardware, linkage and wiring throughout travel before approving clearances. Independent retention, limit protection and calibration remain open. Physical motion remains **DENIED**.
+
+Retain an explicit configurable height for each floor, datum, orientation, travel bounds, tolerances, transmission, steps per unit, directional compensation, acceleration, payload, sensor transforms and calibration revision. No fixed gear ratio, lift geometry or capacity is selected. The [four-floor regression fixture](../examples/hybrid-config.json) and [mock profile](../config/physical_elevator.mock.json) stay unchanged. Earlier four-floor and geared DC motor proposals remain historical options, not constraints on the physical design.
 
 ## Owner-supplied electrical assumptions
 
