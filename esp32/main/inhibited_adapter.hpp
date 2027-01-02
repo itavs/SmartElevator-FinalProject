@@ -15,11 +15,13 @@ struct DriverStatus {
     bool displayReady, displayFault;
 };
 
+#ifndef SMART_ELEVATOR_INHIBITED_BENCH
 // Serialized driver owner only. Stepper::status may take a lock.
 DriverStatus captureDrivers(Millis beforeRead, diagnostics::Stepper&,
                             const diagnostics::Servo&, const diagnostics::Lcd1602&);
 #ifdef ESP_PLATFORM
 DriverStatus captureNativeDrivers(Millis beforeRead);
+#endif
 #endif
 
 enum class Block { none, missingDriver, staleDriver, driverFault, driverBusy,

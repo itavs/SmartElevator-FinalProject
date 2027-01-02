@@ -4,6 +4,7 @@
 namespace smartelevator::physical {
 using namespace diagnostics;
 
+#ifndef SMART_ELEVATOR_INHIBITED_BENCH
 DriverStatus captureDrivers(Millis beforeRead, Stepper& motor, const Servo& servo, const Lcd1602& lcd) {
     return {beforeRead, motor.status().state, servo.state(), lcd.ready(), lcd.fault()};
 }
@@ -13,6 +14,7 @@ DriverStatus captureNativeDrivers(Millis beforeRead) {
     static Lcd1602 display(sharedBus());
     return captureDrivers(beforeRead, benchStepper(), benchServo(), display);
 }
+#endif
 #endif
 
 const char* Decision::displayLine() const {

@@ -28,6 +28,10 @@ See the [Windows Hardware Control Center](docs/HARDWARE_CONTROL.md) for setup, m
 
 ## Available today
 
+[Isolated ESP32-S3 bench](esp32/README.md#task-10e10a-integrated-bench) builds a separate
+offline image with a one-shot synthetic denial exercise and read-only UART reporting.
+It grants no physical authority.
+
 [Execution channel](esp32/README.md#task-10e9-execution-channel) connects two synthetic endpoints in memory.
 Build execution_channel_tests and execution_session_tests, then run
 `ctest --test-dir <build> -R "^execution_(channel|session)_tests$" --output-on-failure`.

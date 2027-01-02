@@ -221,3 +221,59 @@ ACKs, duplicate suppression, transfer and closure, invalid input, faults,
 timeouts and interrupted work. ESP-IDF 5.5.6 compiled the ESP32-S3 static
 archive. Live TCP, scheduling guarantees, runtime memory and physical behavior
 remain untested. Fixture timeouts are not physical limits. Motion remains DENIED.
+
+## Task 10E.10A integrated bench
+
+The [bench project](bench/CMakeLists.txt) builds a separate application. Earlier
+compile-only checks remain independent. From the repository root with ESP-IDF
+5.5.6 activated, use a fresh ignored build directory. No device is needed.
+
+```powershell
+$b = Join-Path $PWD 'build/e10a-idf'
+python "$env:IDF_PATH/tools/idf.py" -C esp32/bench -B $b -D IDF_TARGET=esp32s3 -D "SDKCONFIG=$b/sdkconfig" build
+```
+
+The [workload](bench/main/workload.cpp) runs once per boot. The real allocator
+must select A for Fixture1 before the synthetic PC can request a pickup from
+peer 1 (fixture A). Five in-memory v2 frames carry hello, ready, submit,
+receipt and rejection. Receipt does not imply acceptance. Missing driver data
+trips the inhibited controller. The visit is denied, and no passenger service
+or physical position is inferred. There is no native driver capture, output
+sink, network, command retry or automatic recovery.
+
+The [entry point](bench/main/main.cpp) uses only the existing FreeRTOS main
+task. Six releases at 20 ms spacing allow one allocation or frame exchange
+and one controller call per turn. Missing the next release ends the exercise
+without catch-up. The 250 ms receive timeout and 500 ms command expiry are
+fixture bounds. They do not guarantee deadlines. UART0 reporting at 115200
+starts after processing ends. No serial read or print competes with the loop.
+
+| Read-only command | Report |
+| --- | --- |
+| HELP | Available commands |
+| SESSION | Synthetic run, allocation, operation, history and permanent denial |
+| FAULTS | Run failure, missing driver, denied visit, trips and communication errors |
+| METRICS | Internal heap and main stack bytes, peak controller and session call times, wake lateness in microseconds, PC frame count and bytes |
+
+Send uppercase lines of at most 16 printable ASCII characters. Other commands
+cannot change state. Resource samples include console overhead. The wake metric
+uses a tick-based schedule relative to the start, not an exact interrupt timestamp.
+No allocator-only timing or live communication latency is measured.
+
+The focused host targets execution_bench_tests and inhibited_adapter_tests passed.
+They cover the scripted exchange, terminal timeout, report selection and inhibition.
+UART, FreeRTOS behavior and actual memory margins require separate device validation.
+
+### Linked build evidence
+
+The ESP32-S3 build produced a 20,464-byte bootloader, 3,072-byte partition
+table and 266,448-byte execution_bench.bin. The 1,536,000-byte application
+partition has 1,269,552 bytes free. The generated defaults use 8 MB DIO at
+80 MHz. These are build settings, not a check of an installed partition table.
+
+The link map reports 11,696 bytes of data and 9,624 bytes of BSS. Shared
+instruction/data RAM usage including code is 67,571 bytes, plus 16,384 bytes
+of dedicated instruction RAM. Configured stack sizes in bytes are main 12,288,
+idle 1,536 per core, FreeRTOS timer 2,048 and ESP timer 3,584. No additional
+bench task is created. Static figures do not establish free heap, actual stack
+headroom, real-time performance or safety. No device was accessed.

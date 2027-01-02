@@ -101,6 +101,14 @@ if(BUILD_TESTING)
   target_link_libraries(inhibited_adapter_tests PRIVATE physical_controller)
   diagnostic_inventory(inhibited_adapter_tests)
   add_test(NAME inhibited_adapter_tests COMMAND inhibited_adapter_tests)
+  add_executable(execution_bench_tests tests/execution_bench_tests.cpp
+      esp32/bench/main/workload.cpp esp32/main/execution_channel.cpp
+      esp32/main/readiness_metrics.cpp esp32/main/inhibited_adapter.cpp)
+  target_include_directories(execution_bench_tests PRIVATE esp32/bench/main esp32/main)
+  target_compile_definitions(execution_bench_tests PRIVATE SMART_ELEVATOR_INHIBITED_BENCH=1)
+  target_link_libraries(execution_bench_tests PRIVATE allocation_core physical_controller execution_session)
+  diagnostic_inventory(execution_bench_tests)
+  add_test(NAME execution_bench_tests COMMAND execution_bench_tests)
   add_executable(execution_channel_tests tests/execution_channel_tests.cpp
       esp32/main/execution_channel.cpp esp32/main/readiness_metrics.cpp
       esp32/main/inhibited_adapter.cpp esp32/main/diagnostics/stepper.cpp)
