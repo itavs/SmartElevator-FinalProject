@@ -101,3 +101,55 @@ No heap, stack headroom, latency or safety margin was measured here.
 - No controller-to-session runtime bridge, verified physical profile, sensor
   evidence, clock mapping or real transport is provided. Deployment and timing
   remain provisional. OD7, OD9, OD10 and Tasks 10E/10F remain open.
+
+## Task 10E.7 inhibited adapters
+
+In an activated ESP-IDF v5.5.6 environment, from the repository root:
+
+```powershell
+$b = Join-Path (Get-Location) 'build/e7-idf'
+idf.py -C esp32 -B "$b" -D IDF_TARGET=esp32s3 -D "SDKCONFIG=$b/sdkconfig" -D SMART_ELEVATOR_CHECK_ADAPTERS=ON reconfigure
+cmake --build "$b" --target execution_readiness
+xtensa-esp32s3-elf-size -t "$b/esp-idf/main/libexecution_readiness.a"
+```
+
+The opt-in archive compiles the [adapter](main/inhibited_adapter.cpp) and the existing
+native drivers alongside the 10E.6 sources. It is excluded from the application.
+The [inhibited inventory](main/diagnostics/inventory.cmake) retains stepper GPIO 5-8,
+SG90 GPIO 4 and LCD address 0x27 on GPIO 17/18. No firmware mode, app entry point,
+network path, pin mapping or diagnostic command changes.
+
+- The driver owner can capture existing stepper, servo and LCD software status.
+  Timestamp before capture. Stepper status may wait for a mutex, so keep this
+  work outside control execution and serialize reads with the driver owner.
+  The controller consumes one supplied status snapshot and one event at a time.
+  No driver locks, queues, dynamic allocation or peripheral calls occur in process.
+  Supply the existing bounded configuration at startup. Profile landings use
+  separate vector storage.
+- Only independent controller observations carry sensor evidence. Missing inputs
+  stay missing. Completed steps, released PWM and display readiness prove nothing
+  about position, door state or retention. No qualified physical sensor backend
+  is available. Never substitute test observations. Preserve original acquisition
+  and heartbeat times. Driver freshness uses the supplied profile window.
+- Missing or expired inputs, busy or failed drivers and denied commands inhibit
+  execution. The existing controller checks sample quality and owns fault state.
+  The [decision](main/inhibited_adapter.hpp) carries the controller transition,
+  block reason and proposed LCD text. No command is forwarded, including enable,
+  motor, door or LCD output. A stop request is not evidence of a physical stop.
+  This isolated adapter cannot stop an independently driven device.
+  Physical motion remains DENIED.
+
+### Focused offline verification
+
+Windows CTest passed inhibited_adapter_tests (zero spy I/O calls) and
+physical_controller_tests (39 cases). The ESP32-S3 archive compiled with
+C++17. GCC reported an SDK header warning for the include_next extension.
+GNU size totals before linking: 30,075 text, 16 data, 808 BSS bytes.
+The adapter object file contributes 1,254 text and 60 BSS bytes. Class dumps
+report 456 bytes per controller-owning adapter, 24 per driver status and 112
+per decision. The compiler reports 64 bytes for process and 160 for its inhibition lambda, excluding callees.
+
+No runtime memory, stack margin, latency or device measurements were taken.
+Independent sensor acquisition, electrical inhibition, emergency protection,
+scheduling, bounded handoff, fault recovery and combined-load verification
+remain pending. Tasks 10E/10F and OD7/OD9/OD10 remain open.

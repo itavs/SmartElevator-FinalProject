@@ -36,3 +36,13 @@ target_include_directories(execution_readiness PRIVATE "${execution_root}/includ
     "$<TARGET_PROPERTY:${COMPONENT_LIB},INCLUDE_DIRECTORIES>")
 target_compile_options(execution_readiness PRIVATE -Wall -Wextra -Wpedantic -std=c++17
     -fstack-usage -fdump-lang-class)
+
+# Optional compile-only bindings. Never add these objects to COMPONENT_LIB.
+if(SMART_ELEVATOR_CHECK_ADAPTERS)
+    include("${CMAKE_CURRENT_LIST_DIR}/diagnostics/inventory.cmake")
+    diagnostic_inventory(execution_readiness)
+    target_sources(execution_readiness PRIVATE inhibited_adapter.cpp
+        diagnostics/lcd1602.cpp diagnostics/idf_i2c.cpp
+        diagnostics/stepper.cpp diagnostics/idf_stepper.cpp
+        diagnostics/servo.cpp diagnostics/idf_servo.cpp)
+endif()

@@ -28,6 +28,8 @@ See the [Windows Hardware Control Center](docs/HARDWARE_CONTROL.md) for setup, m
 
 ## Available today
 
+[Inhibited hardware adapters](esp32/README.md#task-10e7-inhibited-adapters) are available for offline compilation and host tests only. Physical motion remains DENIED.
+
 [ESP32 execution readiness](esp32/README.md#task-10e6-compile-only-execution-check) is an optional compile-only target.
 It does not deploy the synthetic protocol or enable motion.
 
