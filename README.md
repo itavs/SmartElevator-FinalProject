@@ -28,6 +28,10 @@ See the [Windows Hardware Control Center](docs/HARDWARE_CONTROL.md) for setup, m
 
 ## Available today
 
+The [10E.2 execution session](docs/EXECUTION_SESSION.md) is a separate host-only protocol fixture.
+Run `ctest --test-dir <build> -R execution_session_tests --output-on-failure` after building with tests enabled.
+It requires no network connection or hardware.
+
 The [10E.1 execution boundary](docs/HYBRID_INTEGRATION.md#task-10e1-execution-boundary) currently uses only MockCar. It does not connect to an ESP32 or authorize physical motion.
 
 For a software-only fleet run, build `simulate_hybrid` and follow the [normal and emergency examples](docs/HYBRID_INTEGRATION.md#reproduce). No board or network is needed. In the Qt application choose **Hybrid Mock · Synthetic fleet** in the header for the [interactive demonstration](docs/HYBRID_GUI.md#run-on-windows). Standalone remains the default.

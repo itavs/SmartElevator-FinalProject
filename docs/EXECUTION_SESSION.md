@@ -1,0 +1,146 @@
+# Task 10E.2 execution session
+
+**Host software, synthetic messages only. Physical motion authorization remains DENIED.**
+The [execution specification](HYBRID_INTERFACES.md#separate-execution-communication),
+[architecture](HYBRID_HLD.md) and [requirements](SRS.md) govern this increment.
+The [10E.1 coordinator](HYBRID_INTEGRATION.md#task-10e1-execution-boundary) still selects
+MockCar only. The new library has no actuator, socket, passenger model, journal writer
+or allocation endpoint. Its test peer exercises protocol behavior without simulating a second controller.
+
+## Synthetic wire revision 1
+
+[Codec and reducer](../src/execution_session.cpp) use the existing four-byte big-endian
+length prefix and UTF-8 frame functions. The execution API takes exactly one complete
+frame, up to 384 bytes including the prefix. It checks the declared length before
+invoking the shared decoder. A partial, concatenated, corrupt or unknown frame fails
+the session. Future stream assembly belongs outside this API.
+
+Payload fields in order, separated by single ASCII spaces, with no trailing space:
+
+```text
+EXEC-SYN/1 kind run session boot car profile profile_tag sequence reply operation visit revision floor expiry occurred value crc32
+```
+
+Integers use canonical decimal spelling, unsigned 64-bit except signed 64-bit floor,
+unsigned kind and 32-bit CRC. The CRC covers all payload bytes through the last space
+(reflected polynomial 0xEDB88320, initial and final XOR 0xFFFFFFFF). The decoder parses
+bounded fields and compares the whole re-encoded frame. CRC detects accidental damage.
+Neither CRC nor sequence authenticates a peer.
+
+Both ends have a pre-agreed nonzero run, session, boot, opaque car token, profile
+revision and profile content tag. The test tag identifies a fixture, without establishing
+real profile integrity. Every message must match. The caller supplies sender direction
+independently of the kind. Each direction starts at sequence 1. Reply zero denotes
+an unsolicited message. Operation-scoped messages repeat the immutable command tuple
+(operation, visit, accepted plan revision, target floor, exclusive expiry). All but
+floor must be positive. Unused slots are zero. No private passenger ID, future call,
+cohort or allocation payload is encoded.
+
+| Kind ID and name | Sender | Meaning and correlation |
+| --- | --- | --- |
+| 1 hello, 2 ready | PC, peer respectively | Agree binding. Ready references hello and reports synthetic-only capability 1. |
+| 3 submit | PC | Request one synthetic visit. No local enable. |
+| 4 query, 13 status | PC, peer respectively | Query the original command. Status references query and confirms retained stage. |
+| 5 cancel, 17 cancelled | PC, peer respectively | Cancel current command. Reply references cancel. No proof of rest. |
+| 6 recover, 20 inhibited | PC, peer respectively | Deliberate recovery request and correlated inhibited reply only. |
+| 7 host_link, 19 link | PC, peer respectively | Session progress only. No observation renewal. |
+| 8 host_fault, 18 fault | PC, peer respectively | Session-wide failure, reason 1-255 and occurrence time. Retain origin and both times. |
+| 9 received, 10 accepted, 11 rejected | Peer | Reply to submit. Rejection has reason 1-255. No service evidence. |
+| 12 pending | Peer | Accepted work still outstanding. References submit. |
+| 14 arrival, 15 open | Peer | Synthetic facts referencing submit. Arrival requires all three fixture flags (presence, rest, holding, mask 7). Opening requires sufficient opening (1). |
+| 16 complete | Peer | References submit and names the opening sample sequence in value. Completes only the synthetic operation. |
+
+Status values follow [Stage](../include/smartelevator/execution_session.hpp) in order
+from 1 to 6. This deliberately small fixture reports categorical evidence only.
+It cannot measure position, load, independent retention, door state or passenger transfer.
+
+## Lifecycle and rejection rules
+
+- Each endpoint validates its own outgoing and incoming transcript in order.
+  Fresh -> negotiating -> ready requires hello and the matching ready response.
+  Ready permits only synthetic protocol work. A submission enters active.
+- Submitted -> received -> accepted permits pending updates and evidence.
+  Rejection before acceptance retains the reason and returns to ready.
+  The peer must establish arrival before opening. Only a matching completion
+  with an opening reference returns accepted work to ready. No stage grants
+  passenger credit. The PC retains exclusive service accounting authority.
+- Explicit cancellation enters cancelling. The matching cancellation response
+  ends in inhibited. Fault, disconnect, malformed input, identity mismatch,
+  ordering failure or unsafe ambiguity terminates normal processing.
+  A newer session for the same run, car and profile can rebind after failure,
+  including a changed boot. It preserves history and enters inhibited.
+  Recovery proceeds through recovering back to inhibited. It cannot resume work.
+- The fixture uses a shared monotonic millisecond clock. Record acquisition
+  separately from endpoint receipt. Reject samples before submission, from
+  the future or beyond the caller-supplied freshness bound. Require fresh
+  arrival at opening and fresh opening at completion. Command expiry blocks
+  late progress. Query and cancellation remain possible after expiry.
+  A heartbeat never establishes physical state. No wall-clock watchdog or
+  production timeout is implied. Local protection must remain autonomous.
+
+## Bounded replay and reconciliation
+
+One outstanding operation, one outstanding query, no waiting work queue.
+Each session retains eight command outcomes without eviction, at most two samples
+per outcome and the last message per sender. The fixture holds at most one
+delayed response. Busy or full admission fails closed without displacing records.
+A session-wide fault needs no free operation slot. Lookup scans at most eight
+records. Encoding and decoding use bounded temporary storage.
+
+Exact last-frame duplicates have no effect. Conflicting same-sequence content,
+gaps and older frames fail closed. New commands require strictly increasing
+operation and visit IDs and a nondecreasing plan revision. An identical known
+command at a new sequence returns duplicate and leaves its outcome available
+via find or query. Changed content fails. Repeated identical active samples
+retain the original receipt and sequence. Contradictions fail.
+
+Missing ACK leaves work unresolved. The caller initiates a query under the
+original identity. The [in-process fixture](../tests/execution_session_tests.cpp)
+can redeliver the missing cached reply at its original sequence before returning
+status. Status must match retained history. If the gap cannot be repaired, the
+session fails. No status synthesizes an observation or retries motion. No
+background retransmission or unbounded reorder queue exists.
+
+## Verification and limits
+
+Run the following against either configured host build directory:
+
+```text
+ctest --test-dir <build> -R "^(execution_session_tests|hybrid_execution_tests|hybrid_tests)$" --output-on-failure
+```
+
+The fixture uses separate PC and peer ledgers with controlled delivery. It checks
+nominal progress, replay, lost responses, delayed and invalid evidence, capacity,
+faults, cancellation, restart, clock and codec guards. It uses a 10 ms synthetic
+freshness window solely to exercise boundary cases.
+
+### Windows host results
+
+Final CTest runs passed 34/34 headless and 38/38 with Qt. Each included seven
+session groups, 1,158 existing hybrid checks and 16 execution boundary cases.
+The fixture measured sizeof(Session) at 1,504 bytes on this host. This excludes
+temporary codec storage and provides no ESP32 memory or timing evidence.
+
+The first focused run exposed incorrect sender classification for ready.
+Corrected and covered by a direction test. In the initial Qt sweep, the existing
+remote GUI disconnect case timed out waiting for a listener port before peer
+startup (37/38 suites passed). The isolated retry and final full run both passed
+16/16 remote GUI cases without skips or timeout changes. Root cause remains
+unconfirmed. The GUI test executable does not link the execution session library.
+
+Before editing, the [10E.1 scenarios](HYBRID_INTEGRATION.md#reproduce) were
+captured on `c4189eafadff5b4fecbc4eba2e36d81262e0e319`. Both final builds
+matched their policy-specific normal and emergency stdout byte for byte
+(eight comparisons, exit codes 0 and 2 respectively). Both normal runs finished
+5/5 at 36.07 s with objective 55.235 s. Both emergencies stopped at 0.43 s
+with 0/5 complete and no full score. These comparisons verify the unchanged
+MockCar path independently of the synthetic protocol fixture.
+
+### Deferred work
+
+Before a remote provider, review actual profile verification, served floors,
+per-phase authority, observation quality, sensor units, clock mapping, durable
+restart history, transport admission, secure peer authentication, independent
+link-loss handling and reconciliation of unresolved work. OD7, OD9, OD10,
+physical budgets and deployment remain open. No hardware readiness follows
+from these tests. Tasks 10E and 10F remain open.
