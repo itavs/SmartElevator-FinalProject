@@ -262,7 +262,7 @@ No allocator-only timing or live communication latency is measured.
 
 The focused host targets execution_bench_tests and inhibited_adapter_tests passed.
 They cover the scripted exchange, terminal timeout, report selection and inhibition.
-UART, FreeRTOS behavior and actual memory margins require separate device validation.
+See [10E.10B](#task-10e10b-hardware-smoke-test) for the subsequent device measurements.
 
 ### Linked build evidence
 
@@ -276,4 +276,54 @@ instruction/data RAM usage including code is 67,571 bytes, plus 16,384 bytes
 of dedicated instruction RAM. Configured stack sizes in bytes are main 12,288,
 idle 1,536 per core, FreeRTOS timer 2,048 and ESP timer 3,584. No additional
 bench task is created. Static figures do not establish free heap, actual stack
-headroom, real-time performance or safety. No device was accessed.
+headroom, real-time performance or safety. The build itself was offline.
+
+## Task 10E.10B hardware smoke test
+
+**Complete for one isolated run.** The USB-only ESP32-S3 revision 0.2 ran
+execution_bench under ESP-IDF v5.5.6 with all external components disconnected.
+The firmware executed the real allocation engine and inhibited controller on
+the board. Both protocol endpoints ran there in memory with synthetic inputs.
+
+### Deployment verification
+
+The installed bootloader and partition layout matched the earlier SG90 readback.
+A new 16 MiB backup verified against flash before writing. Both original Arduino
+backups remained intact and private. Only application sectors 0x10000 through
+0x51FFF were written. Readback of the 266,448-byte application matched SHA-256
+`7e597e114339c1977bdaa3be323384ab5daaaf9ae5d2ba5b7be9d6733121320e`.
+The first 64 KiB (including bootloader, partition table, NVS and PHY) and the
+bytes after the image through 0x5FFFF matched the backup, including the final
+3,888 bytes of the last written sector.
+
+Boot reported POWERON and loaded the factory application at 0x10000. The expected
+warning identified 16 MiB of flash and an 8 MiB image header. The firmware used
+the header size. No unexpected reset, watchdog event or brownout was observed
+during this check.
+
+### Measured results
+
+| Board measurement | Observed value |
+|---|---:|
+| Free internal heap | 366,224 bytes |
+| Minimum free internal heap | 366,208 bytes |
+| Largest free internal block | 303,104 bytes |
+| Main task minimum free stack | 9,424 bytes |
+| Maximum inhibited controller processing | 46 us |
+| Maximum session processing, synthetic PC endpoint | 528 us |
+| Maximum session processing, synthetic peer | 361 us |
+| Maximum observed wake lateness | 14 us |
+
+UART0 at 115200 responded to HELP, SESSION, FAULTS and METRICS. The six-cycle
+script finished with Fixture1 assigned to A. Five frames totaling 302 bytes
+carried the exchange. The visit was acknowledged as received and then rejected,
+using one of eight history entries. Missing driver and denied command flags
+were both set. Six blocks and six controller trips were expected. The run
+failure flag, session errors and clock errors were all zero.
+
+The board remained in the read-only console with sensors UNKNOWN and motion
+DENIED. COM7 was released. No physical service or electrical output measurement
+was performed. These timings exclude any live network exchange and do not
+measure allocator-only computation. One short run establishes neither sustained
+stability nor live communication readiness or integrated hardware qualification.
+Tasks 10E/10F and OD7/OD9/OD10 remain open.

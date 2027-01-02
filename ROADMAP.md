@@ -48,16 +48,21 @@ For 10C through 10F, keep the inhibited serial diagnostics mode separate from el
 
 **10E.5 software increment published.** [Session telemetry](docs/HYBRID_GUI.md#synthetic-session-telemetry) exposes synthetic visit history through the existing hybrid GUI snapshots. No hardware or recovery controls. Tasks 10E and 10F and OD7, OD9 and OD10 remain open. Physical motion remains DENIED.
 
-**10E.6 compile-only review.** [ESP-IDF archive and resource estimates](esp32/README.md#task-10e6-compile-only-execution-check) cover controller, synthetic session v2 and framing. Combined runtime, scheduling and deployment remain unverified. Tasks 10E/10F and OD7/OD9/OD10 remain open. Physical motion remains DENIED.
+**10E.6 compile-only review.** [ESP-IDF archive and resource estimates](esp32/README.md#task-10e6-compile-only-execution-check) cover controller, synthetic session v2 and framing. That archive did not test runtime scheduling or deployment. Tasks 10E/10F and OD7/OD9/OD10 remain open. Physical motion remains DENIED.
 
 **10E.7 software review.** [Inhibited adapter](esp32/README.md#task-10e7-inhibited-adapters) combines driver status with separate controller inputs. No actuation, live sensors or runtime qualification. Tasks 10E/10F and OD7/OD9/OD10 remain open. Physical motion remains DENIED.
 
 **10E.10A software review.** [Integrated bench](esp32/README.md#task-10e10a-integrated-bench)
 combines the allocator, inhibited controller, synthetic channel and metrics in a
-separate application. Device validation is pending. Tasks 10E/10F and OD7/OD9/OD10
-remain open. Physical motion remains DENIED.
+separate application.
 
-**10E.9 software review.** [Execution communication](esp32/README.md#task-10e9-execution-channel) passed deterministic stream tests and an isolated ESP32-S3 archive build. Live transport and runtime validation remain pending. Tasks 10E/10F and OD7/OD9/OD10 remain open. Physical motion remains DENIED.
+**10E.10B complete within smoke-test scope.** The [physical ESP32-S3 run](esp32/README.md#task-10e10b-hardware-smoke-test)
+completed six synthetic cycles, selected A and rejected the visit as intended.
+Main stack headroom reached a minimum of 9,424 bytes. Sustained workload margins,
+live communication and integrated hardware qualification remain unverified.
+Tasks 10E/10F and OD7/OD9/OD10 remain open. Physical motion remains DENIED.
+
+**10E.9 software review.** [Execution communication](esp32/README.md#task-10e9-execution-channel) passed deterministic stream tests and an isolated ESP32-S3 archive build. Live transport and its runtime validation remain pending. Tasks 10E/10F and OD7/OD9/OD10 remain open. Physical motion remains DENIED.
 
 **10E.8 software review.** [Bounded instrumentation](esp32/README.md#task-10e8-readiness-metrics) compiled for ESP32-S3. Host timing inputs are synthetic. Runtime memory, timing and workload margins remain unverified. Tasks 10E/10F and OD7/OD9/OD10 remain open. Physical motion remains DENIED.
 

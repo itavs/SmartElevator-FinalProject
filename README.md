@@ -30,7 +30,8 @@ See the [Windows Hardware Control Center](docs/HARDWARE_CONTROL.md) for setup, m
 
 [Isolated ESP32-S3 bench](esp32/README.md#task-10e10a-integrated-bench) builds a separate
 offline image with a one-shot synthetic denial exercise and read-only UART reporting.
-It grants no physical authority.
+The [10E.10B hardware smoke test](esp32/README.md#task-10e10b-hardware-smoke-test)
+completed six cycles on an isolated board. Physical motion remains DENIED.
 
 [Execution channel](esp32/README.md#task-10e9-execution-channel) connects two synthetic endpoints in memory.
 Build execution_channel_tests and execution_session_tests, then run
