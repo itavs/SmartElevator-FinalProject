@@ -153,3 +153,40 @@ No runtime memory, stack margin, latency or device measurements were taken.
 Independent sensor acquisition, electrical inhibition, emergency protection,
 scheduling, bounded handoff, fault recovery and combined-load verification
 remain pending. Tasks 10E/10F and OD7/OD9/OD10 remain open.
+
+## Task 10E.8 readiness metrics
+
+Repeat the 10E.7 archive build in a fresh ignored directory, adding
+`-D SMART_ELEVATOR_CHECK_METRICS=ON` before `reconfigure` with the adapter option
+still enabled. Only execution_readiness includes the [monitor](main/readiness_metrics.hpp).
+No app links it. It starts no tasks, captures no payloads and creates no queues.
+
+Use one monitor per owner task. Read its counters only at a synchronized boundary.
+The [wrappers](main/readiness_metrics.cpp) time inhibited adapter processing and
+session frame processing with esp_timer_get_time. Last and maximum elapsed
+microseconds include preemption and timer overhead. Model timestamps remain
+independent. Report expected release in the same microsecond clock to woke at
+task entry. Early wake counts zero lateness. Invalid timing increments clockErrors.
+No deadline or scheduling policy is selected.
+
+Count attempted frame bytes, duplicate frames, protocol errors, busy and full
+refusals, adapter blocks and controller trips. Counts saturate. Operation and
+query occupancy reflect the last apply. History usage and peak refer to eight
+retained records. observeQueue accepts actual depth and capacity from one future
+queue owner. Full samples count observations, not drops. No queue is wired today.
+
+Call sampleResources outside critical paths. Internal 8-bit heap free bytes,
+minimum free bytes, largest free block and calling task stack high-water bytes
+remain absent until sampled. Sampling may scan heap and stack. Physical execution
+is required to measure these values, scheduling latency, processing times,
+contention and workload peaks. No timing or memory margin is established.
+
+### Offline evidence
+
+ESP-IDF 5.5.6 ESP32-S3 C++17 archive passed. GNU size reports 896 additional
+text bytes and zero additional data/BSS. Total text/data/BSS: 30,971/16/808 bytes
+before linking. The compiler reports 160 bytes per monitor and up to 48 bytes
+per wrapper frame, excluding callees. The SDK include_next warning persists.
+The deterministic host test passed with a scripted clock and synthetic queue
+samples, including status preservation, duplicate and failure counts, saturation
+of admission capacity and clock regression. No device or network was used.

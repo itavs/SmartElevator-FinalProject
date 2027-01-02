@@ -101,6 +101,12 @@ if(BUILD_TESTING)
   target_link_libraries(inhibited_adapter_tests PRIVATE physical_controller)
   diagnostic_inventory(inhibited_adapter_tests)
   add_test(NAME inhibited_adapter_tests COMMAND inhibited_adapter_tests)
+  add_executable(readiness_metrics_tests tests/readiness_metrics_tests.cpp
+      esp32/main/readiness_metrics.cpp esp32/main/inhibited_adapter.cpp esp32/main/diagnostics/stepper.cpp)
+  target_include_directories(readiness_metrics_tests PRIVATE esp32/main)
+  target_link_libraries(readiness_metrics_tests PRIVATE physical_controller execution_session)
+  diagnostic_inventory(readiness_metrics_tests)
+  add_test(NAME readiness_metrics_tests COMMAND readiness_metrics_tests)
   add_executable(hybrid_tests tests/hybrid_tests.cpp)
   target_link_libraries(hybrid_tests PRIVATE hybrid_run pc_config request_csv)
   add_test(NAME hybrid_tests COMMAND hybrid_tests

@@ -28,6 +28,9 @@ See the [Windows Hardware Control Center](docs/HARDWARE_CONTROL.md) for setup, m
 
 ## Available today
 
+[Readiness metrics](esp32/README.md#task-10e8-readiness-metrics) are opt-in and compile-only on ESP32-S3.
+The host check is `ctest --test-dir <build> -R "^readiness_metrics_tests$" --output-on-failure` after building the target.
+
 [Inhibited hardware adapters](esp32/README.md#task-10e7-inhibited-adapters) are available for offline compilation and host tests only. Physical motion remains DENIED.
 
 [ESP32 execution readiness](esp32/README.md#task-10e6-compile-only-execution-check) is an optional compile-only target.

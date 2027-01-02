@@ -38,6 +38,12 @@ target_compile_options(execution_readiness PRIVATE -Wall -Wextra -Wpedantic -std
     -fstack-usage -fdump-lang-class)
 
 # Optional compile-only bindings. Never add these objects to COMPONENT_LIB.
+if(SMART_ELEVATOR_CHECK_METRICS)
+    if(NOT SMART_ELEVATOR_CHECK_ADAPTERS)
+        message(FATAL_ERROR "Readiness metrics require SMART_ELEVATOR_CHECK_ADAPTERS=ON")
+    endif()
+    target_sources(execution_readiness PRIVATE readiness_metrics.cpp)
+endif()
 if(SMART_ELEVATOR_CHECK_ADAPTERS)
     include("${CMAKE_CURRENT_LIST_DIR}/diagnostics/inventory.cmake")
     diagnostic_inventory(execution_readiness)
