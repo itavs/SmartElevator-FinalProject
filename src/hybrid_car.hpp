@@ -1,33 +1,23 @@
 #pragma once
-#include "smartelevator/hybrid_run.hpp"
-#include "smartelevator/hybrid_view.hpp"
+#include "hybrid_execution.hpp"
 
 namespace smartelevator::hybrid::detail {
-constexpr physical::Millis horizon = 3600000;
-inline double seconds(physical::Millis ms) { return static_cast<double>(ms) / 1000; }
-inline Floor target(const ServiceVisit& v) { return v.pickup ? v.request.src : v.request.dst; }
-inline void require(bool ok, const char* why) {
-    if (!ok) throw Error{ErrorCode::conflict, why};
-}
-template<class T> T take(std::variant<T, Error> result) {
-    if (auto* err = std::get_if<Error>(&result)) throw *err;
-    return std::get<T>(std::move(result));
-}
-
 const ElevatorSpec& compatible(const SimulationConfig&, const physical::mock::Config&, double weight);
 
-class MockCar {
+class MockCar : public ExecutionProvider {
   public:
     MockCar(const SimulationConfig&, const physical::mock::Config&, const ElevatorSpec&, Script, Report&);
-    double next() const { return seconds(boundary()); }
-    void interrupt(double now);
-    void startHead(double now);
-    std::vector<RecordedEvent> tick();
-    ElevatorState observe(double now) const;
-    ElevatorDisplay display(double now, View&) const;
-    bool canBoard(double kg) const;
-    std::uint64_t epoch() const { return exits_; }
-    physical::Millis acquired() const { return reading().acquired_ms; }
+    double next() const override { return seconds(boundary()); }
+    void interrupt(double now) override;
+    physical::Context context() const override { return context_; }
+    bool canSubmit(double now) const override { return now == seconds(now_); }
+    Acknowledgment submit(const physical::Visit&) override;
+    Update poll() override;
+    ElevatorState observe(double now) const override;
+    ElevatorDisplay display(double now, View&) const override;
+    bool canBoard(double kg) const override;
+    std::uint64_t epoch() const override { return exits_; }
+    physical::Millis acquired() const override { return reading().acquired_ms; }
 
   private:
     const physical::Observation& reading() const {
@@ -46,12 +36,12 @@ class MockCar {
     const ElevatorSpec& spec_;
     Script script_;
     Report& report_;
-    StopPlan& plan_;
+    const StopPlan& plan_;
     physical::Controller controller_;
     physical::mock::Devices devices_;
     physical::Context context_;
     physical::Millis now_ = 0, deadline_ = 0;
-    physical::Id serial_ = 0, exits_ = 0;
+    physical::Id exits_ = 0;
     std::optional<physical::Visit> work_;
     std::optional<physical::Millis> consumed_;
     std::string onboard_;

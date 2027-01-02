@@ -12,8 +12,15 @@ struct Session {
     const std::vector<Request>& originals;
     RunSettings settings;
     AllocationEndpoint& endpoint;
-    Report out{};
-    MockCar mock;
+    Report& out;
+    ExecutionProvider& provider;
+    physical::Id operation = 0;
+    std::optional<physical::Visit> active;
+    Receipt receipt = Receipt::submitted;
+    double submitted = 0;
+    // Only the current visit, at most one witness per physical phase.
+    std::map<EventKind, std::pair<double, Floor>> seen;
+    double lastOccurrence = 0;
     SimulationEngine engine;
     ScenarioSource source{attempts};
     std::set<std::string> reserved;
@@ -22,14 +29,14 @@ struct Session {
     std::map<std::size_t, std::set<Token>> spent;
     std::uint64_t serial = 0, physical_id = 0;
 
-    Session(const SimulationConfig& c, const physical::mock::Config& m, const std::vector<Request>& rows,
-            AllocationEndpoint& ep, Script script, double weight)
+    Session(const SimulationConfig& c, const std::vector<Request>& rows, AllocationEndpoint& ep,
+            ExecutionProvider& execution, Report& report, double weight)
         : cfg(c), originals(rows), settings{weight, 16384, attempts, attempts*2, seconds(horizon)},
-          endpoint(ep), mock(c, m, compatible(c,m,weight), script, out) {
+          endpoint(ep), out(report), provider(execution) {
         take(source.load(rows, cfg));
         auto virtuals = cfg;
         auto& cars = virtuals.building.elevators;
-        cars.erase(std::remove_if(cars.begin(), cars.end(), [&](const auto& e){return e.id == m.elevator;}),
+        cars.erase(std::remove_if(cars.begin(), cars.end(), [&](const auto& e){return e.id == out.mock_plan.elevator_id;}),
                    cars.end());
         take(engine.initialize(virtuals, settings));
         take(out.registry.initialize(source.originalCohort(), cfg, settings));
@@ -53,9 +60,9 @@ struct Session {
     }
 
     void capture(const std::string& id, bool post) {
-        Capture batch{id, post, mock.acquired(), {}};
+        Capture batch{id, post, provider.acquired(), {}};
         for (const auto& e : cfg.building.elevators)
-            batch.states.push_back(e.id == out.mock_plan.elevator_id ? mock.observe(engine.now()) :
+            batch.states.push_back(e.id == out.mock_plan.elevator_id ? provider.observe(engine.now()) :
                                    take(engine.observe(e.id)));
         take(endpoint.observations(batch.states));
         out.captures.push_back(std::move(batch));
@@ -121,8 +128,8 @@ struct Session {
                 if (!e.floors.contains(r.src) || !e.floors.contains(r.dst)) continue;
                 const bool synthetic = e.id == out.mock_plan.elevator_id;
                 const auto kg = settings.passenger_weight_kg;
-                if (synthetic ? mock.canBoard(kg) : engine.canBoard(e.id, kg))
-                    fresh |= spent[i].emplace(e.id, synthetic ? mock.epoch() : engine.capacityEpoch(e.id)).second;
+                if (synthetic ? provider.canBoard(kg) : engine.canBoard(e.id, kg))
+                    fresh |= spent[i].emplace(e.id, synthetic ? provider.epoch() : engine.capacityEpoch(e.id)).second;
             }
             if (fresh) {
                 pending.erase(it);
@@ -149,7 +156,7 @@ struct Session {
             g.floor_labels.push_back(floors.at(count == 1 ? 0 : i*(floors.size()-1)/(count-1)));
         for (const auto& e : cfg.building.elevators) {
             const bool synthetic = e.id == out.mock_plan.elevator_id;
-            g.elevators.push_back(synthetic ? mock.display(engine.now(), v) : take(engine.display(e.id, attempts*2)));
+            g.elevators.push_back(synthetic ? provider.display(engine.now(), v) : take(engine.display(e.id, attempts*2)));
             const auto& plan = synthetic ? out.mock_plan : take(engine.plan(e.id));
             v.heads.push_back(plan.work.empty() ? "" : plan.work.front().request.request_id +
                               (plan.work.front().pickup ? " pickup" : " destination"));
@@ -176,16 +183,89 @@ struct Session {
         return v;
     }
 
+    void acknowledge(const Acknowledgment& ack) {
+        require(active && correlated(*active, ack.visit) && ack.stage >= receipt,
+                "Mismatched or regressing execution acknowledgment");
+        receipt = ack.stage;
+    }
+
+    void submitHead(double now) {
+        const auto& plan = out.mock_plan;
+        if (active || plan.work.empty() || !provider.canSubmit(now)) return;
+        ++operation;
+        active = physical::Visit{provider.context(), operation, operation, plan.revision,
+                                 target(plan.work.front()), horizon};
+        lastOccurrence = submitted = now;
+        receipt = Receipt::submitted;
+        seen.clear();
+        acknowledge(provider.submit(*active));
+    }
+
+    void consume(Update& update, double now) {
+        if (active) require(now < seconds(active->expires_ms), "Expired execution visit");
+        if (auto* ack = std::get_if<Acknowledgment>(&update)) return acknowledge(*ack);
+        auto* batch = std::get_if<Evidence>(&update);
+        if (!batch) return; // Pending, possibly with a refreshed observation.
+        auto& plan = out.mock_plan;
+        require(active && receipt == Receipt::accepted && correlated(*active, batch->visit) &&
+                !plan.work.empty() && !batch->facts.empty(), "Uncorrelated execution evidence");
+        for (auto& f : batch->facts) {
+            require(active.has_value(), "Evidence after visit closure");
+            const auto& head = plan.work.front();
+            using K = EventKind;
+            require(f.kind >= K::motion_started && f.kind <= K::doors_closed &&
+                    f.trip == head.trip && f.attempt_id == head.request.request_id &&
+                    f.elevator_id == plan.elevator_id && (f.kind == K::motion_started || f.floor == active->floor) &&
+                    f.occurred_s >= submitted && f.occurred_s <= now, "Invalid visit fact");
+            const auto witness = std::make_pair(f.occurred_s, f.floor);
+            if (const auto prior = seen.find(f.kind); prior != seen.end()) {
+                require(prior->second == witness, "Conflicting visit fact");
+                ++out.duplicates;
+                continue;
+            }
+            require(f.occurred_s >= lastOccurrence, "Regressing visit evidence");
+            if (f.kind == K::motion_started) require(seen.empty(), "Late motion evidence");
+            if (f.kind == K::pickup || f.kind == K::pickup_failed || f.kind == K::boarding_complete)
+                require(head.pickup, "Unexpected pickup evidence");
+            if (f.kind == K::destination_complete || f.kind == K::physical_exit)
+                require(!head.pickup, "Unexpected destination evidence");
+            seen.emplace(f.kind, witness);
+            lastOccurrence = f.occurred_s;
+            // Stop and door witnesses must precede any service credit. The
+            // registry remains the sole owner of passenger stage transitions.
+            if (f.kind != K::motion_started && f.kind != K::actual_stop)
+                require(seen.count(K::actual_stop), "Missing stop evidence");
+            if (f.kind >= K::pickup)
+                require(seen.count(K::doors_open), "Missing opening evidence");
+            if (f.kind == K::doors_closed)
+                require(seen.count(head.pickup ? K::boarding_complete : K::physical_exit) ||
+                        seen.count(K::pickup_failed), "Missing transfer evidence");
+            f.observed_s = now;
+            apply(f);
+            if (f.kind == K::pickup_failed) {
+                require(head.pickup && plan.work.size() >= 2 && !plan.work[1].pickup &&
+                        plan.work[1].request.request_id == head.request.request_id, "Missing paired destination");
+                plan.work.erase(plan.work.begin()+1);
+                ++plan.revision;
+            } else if (f.kind == K::doors_closed) {
+                plan.work.erase(plan.work.begin());
+                ++plan.revision;
+                active.reset();
+            }
+        }
+    }
+
     void execute(Observer* observer) {
         for (;;) {
             const double now = engine.now();
             // Watchdogs inhibit first. Commit simultaneous physical evidence in source order.
-            std::vector<RecordedEvent> facts;
-            if (now == mock.next()) facts = mock.tick();
+            Update update = Pending{};
+            if (now == provider.next()) update = provider.poll();
+            if (auto* error = std::get_if<Error>(&update)) throw *error;
             while (engine.nextEventTime() == now) apply(take(engine.step()));
-            for (const auto& f : facts) apply(f);
+            consume(update, now);
             require(now < seconds(horizon), "Hybrid clock limit reached");
-            mock.startHead(now);
+            submitHead(now);
             const auto i = source.releasedCount();
             const double release = i < originals.size() ? seconds(originals[i].time_ms) : seconds(horizon);
             if (release == now) {
@@ -198,7 +278,9 @@ struct Session {
             if (retry()) continue;
             const auto next = engine.nextEventTime();
             if (!next && out.mock_plan.work.empty() && i == originals.size()) break;
-            const auto boundary = std::min({next.value_or(seconds(horizon)), mock.next(), release});
+            const auto wake = provider.next();
+            const auto boundary = std::min({next.value_or(seconds(horizon)), wake, release});
+            require(boundary > now && wake > now, "Execution clock failed to advance");
             if (observer) {
                 if (observer->wantsFrame(now)) observer->publish(snapshot(false));
                 require(observer->proceed(boundary), "Stopped by operator");
@@ -213,6 +295,25 @@ struct Session {
 };
 } // namespace
 
+void detail::execute(const SimulationConfig& cfg, const std::vector<Request>& rows,
+                     AllocationPolicy policy, double weight, Observer* observer,
+                     ExecutionProvider& provider, Report& report) {
+    LocalEndpoint endpoint(policy, CoreLimits{3, attempts*2, attempts, 16*1024*1024, 1000000});
+    Session session(cfg, rows, endpoint, provider, report, weight);
+    try {
+        session.execute(observer);
+    } catch (const Error& err) {
+        provider.interrupt(session.engine.now());
+        endpoint.stop();
+        report.reason = err.message;
+    }
+    const auto now = report.end_s = session.engine.now();
+    if (!report.complete)
+        take(report.journal.record({EventKind::run_incomplete,now,now,0,std::nullopt,"","",0}));
+    report.evaluation = take(Evaluator::evaluate(report.registry, report.journal, now, report.complete));
+    if (observer) observer->publish(session.snapshot(true));
+}
+
 Result<Report> run(SimulationConfig cfg, const physical::mock::Config& m, const std::vector<Request>& rows,
                    AllocationPolicy policy, Script script, double weight, Observer* observer) {
     try {
@@ -223,22 +324,10 @@ Result<Report> run(SimulationConfig cfg, const physical::mock::Config& m, const 
             require(e.id.size() <= 256, "Hybrid elevator ID exceeds 256 bytes");
         }
         take(validateConfiguration(cfg));
-        LocalEndpoint endpoint(policy, CoreLimits{3, attempts*2, attempts, 16*1024*1024, 1000000});
-        Session session(cfg, m, rows, endpoint, script, weight);
-        auto& report = session.out;
-        try {
-            session.execute(observer);
-        } catch (const Error& err) {
-            session.mock.interrupt(session.engine.now());
-            endpoint.stop();
-            report.reason = err.message;
-        }
-        const auto now = report.end_s = session.engine.now();
-        if (!report.complete)
-            take(report.journal.record({EventKind::run_incomplete,now,now,0,std::nullopt,"","",0}));
-        report.evaluation = take(Evaluator::evaluate(report.registry, report.journal, now, report.complete));
-        if (observer) observer->publish(session.snapshot(true));
-        return std::move(report);
+        Report report;
+        MockCar mock(cfg, m, compatible(cfg,m,weight), script, report);
+        detail::execute(cfg, rows, policy, weight, observer, mock, report);
+        return Result<Report>{std::move(report)};
     } catch (const Error& err) {
         return err;
     } catch (const std::bad_alloc&) {

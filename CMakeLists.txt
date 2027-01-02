@@ -97,6 +97,12 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/examples/hybrid-config.json
     ${CMAKE_CURRENT_SOURCE_DIR}/config/physical_elevator.mock.json
     ${CMAKE_CURRENT_SOURCE_DIR}/examples/hybrid-requests.csv)
+  add_executable(hybrid_execution_tests tests/hybrid_execution_tests.cpp)
+  target_include_directories(hybrid_execution_tests PRIVATE src)
+  target_link_libraries(hybrid_execution_tests PRIVATE hybrid_run pc_config)
+  add_test(NAME hybrid_execution_tests COMMAND hybrid_execution_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/examples/hybrid-config.json
+    ${CMAKE_CURRENT_SOURCE_DIR}/config/physical_elevator.mock.json)
   add_executable(mock_hardware_tests tests/mock_hardware_tests.cpp)
   target_include_directories(mock_hardware_tests PRIVATE third_party/nlohmann_json)
   target_link_libraries(mock_hardware_tests PRIVATE mock_hardware)

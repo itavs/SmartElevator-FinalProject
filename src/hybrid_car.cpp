@@ -7,11 +7,6 @@ namespace {
 bool matches(double a, double b) {
     return std::isfinite(a) && std::isfinite(b) && std::abs(a-b) <= 1e-10 * std::max(std::abs(a), std::abs(b));
 }
-bool correlated(const Visit& a, const Visit& b) {
-    return a.operation == b.operation && a.visit == b.visit && a.revision == b.revision &&
-           a.context.boot == b.context.boot && a.context.session == b.context.session &&
-           a.context.profile == b.context.profile && a.floor == b.floor && a.expires_ms == b.expires_ms;
-}
 } // namespace
 
 const ElevatorSpec& compatible(const SimulationConfig& c, const mock::Config& m, double weight) {
@@ -54,7 +49,7 @@ MockCar::MockCar(const SimulationConfig& c, const mock::Config& m, const Elevato
     : floors_(c.building.floors), cfg_(m), spec_(e), script_(script), report_(report),
       plan_(report.mock_plan), controller_(m.car, 1), devices_(m), context_{1,1,m.car.revision},
       resting_(m.car.start) {
-    plan_ = {e.id, 0, {}};
+    report.mock_plan = {e.id, 0, {}};
     feed(devices_.sample(0, {}).value());
     feed(Enable{context_, true, true});
 }
@@ -93,12 +88,11 @@ void MockCar::interrupt(double now) {
                                   std::nullopt});
 }
 
-void MockCar::startHead(double now) {
-    if (work_ || plan_.work.empty() || now != seconds(now_)) return;
-    require(controller_.state() == State::ready, "Mock not ready");
-    ++serial_;
-    work_ = Visit{context_, serial_, serial_, plan_.revision, target(plan_.work.front()), horizon};
+Acknowledgment MockCar::submit(const Visit& visit) {
+    require(!work_ && !plan_.work.empty() && controller_.state() == State::ready, "Mock not ready");
+    work_ = visit;
     feed(*work_);
+    return {visit, Receipt::accepted};
 }
 
 bool MockCar::canBoard(double kg) const {
@@ -167,10 +161,6 @@ void MockCar::confirm(const Transition& t, const mock::Step& step, std::vector<R
         facts.push_back(fact(EventKind::doors_open));
         if (v.pickup && !canBoard(v.weight_kg)) {
             facts.push_back(fact(EventKind::pickup_failed));
-            require(plan_.work.size() >= 2 && plan_.work[1].request.request_id == v.request.request_id &&
-                    !plan_.work[1].pickup, "Missing paired destination");
-            plan_.work.erase(plan_.work.begin()+1);
-            ++plan_.revision;
             feed(ServiceRelease{*work_});
             deadline_ = now_ + static_cast<Millis>(std::llround(spec_.door_close_s * 1000));
             return;
@@ -193,13 +183,12 @@ void MockCar::confirm(const Transition& t, const mock::Step& step, std::vector<R
         require(t.before == State::closing && now_ >= deadline_ && s.door.value == Door::closed,
                 "Missing closure evidence");
         facts.push_back(fact(EventKind::doors_closed));
-        plan_.work.erase(plan_.work.begin());
-        ++plan_.revision;
         work_.reset();
     }
 }
 
-std::vector<RecordedEvent> MockCar::tick() {
+Update MockCar::poll() {
+    const auto visit = work_;
     const auto next_ms = boundary();
     devices_.advance(next_ms - now_);
     now_ = next_ms;
@@ -209,7 +198,8 @@ std::vector<RecordedEvent> MockCar::tick() {
     std::vector<RecordedEvent> facts;
     confirm(t, step, facts);
     if (script_ == Script::duplicate && !facts.empty()) confirm(t, step, facts);
-    return facts;
+    if (facts.empty()) return Pending{};
+    return Evidence{*visit, std::move(facts)};
 }
 
 ElevatorState MockCar::observe(double now) const {

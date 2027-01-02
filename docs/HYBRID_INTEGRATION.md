@@ -4,6 +4,51 @@
 [architecture](HYBRID_HLD.md) and [interfaces](HYBRID_INTERFACES.md) remain the design basis.
 This demonstrates concurrent service with synthetic observations. It provides no physical evidence.
 
+## Task 10E.1 execution boundary
+
+**Host software only.** [ExecutionProvider](../src/hybrid_execution.hpp) is a private C++17 interface. The public run entry still validates the mock profile and constructs one [MockCar](../src/hybrid_car.cpp). The [session](../src/hybrid_run.cpp) borrows a provider for the run. There is no hardware selection or additional authority. Physical motion remains DENIED.
+
+| Responsibility | Owner and contract |
+|---|---|
+| Allocation and scheduling | The existing local allocation endpoint selects a car. ServiceScheduler appends visits. The coordinator owns the plan, including removal of a failed pickup's paired destination and advancement on confirmed closure. |
+| Submission | At a provider-eligible boundary the PC issues only the head Visit. It freezes boot, session, profile, operation, visit, revision, target and exclusive expiry. Later appends do not replace that identity. |
+| Progress | submit may report submitted, received or accepted. A subsequent poll can advance that acknowledgment. The mock accepts synchronously after controller dispatch. Pending leaves work outstanding without resubmission. No acknowledgment contains service facts. |
+| Local execution | The existing controller and synthetic devices remain inside MockCar. Its validated observations drive the current visit. Its capacity epoch, state projection and display remain available without granting the GUI authority. |
+| Evidence | poll returns a visit-correlated batch of domain facts only after the provider validates execution. The coordinator checks acceptance, identity, head, target, time and stop/open prerequisites. It suppresses identical phase evidence within the active visit. A conflict or unknown visit fails the run. |
+| Passenger accounting | Only the existing journal, registry and evaluator apply service credit. Destination opening with the onboard passenger and later exit remain distinct. Receipt cannot move the scoring clock. |
+| Interruption | A provider error or operator cancellation interrupts the run and stops allocation. The mock preserves its original fault or reports interruption. Outstanding work remains visible. No automatic replacement, simulated success or complete objective is issued. |
+
+The PC wakes at the earliest provider boundary, virtual event or original release. The provider must advance its next wake even when pending. Watchdog failures take priority. Otherwise virtual events precede service facts at that instant. The provider supplies occurrence time in the shared test clock. The coordinator stamps observation time when consuming the batch. Only facts known by the evaluation cutoff count. The ordinary mock retains zero delivery delay. The delayed fixture holds back a service batch until the next poll.
+
+This is an in-process extension point. A future adapter would have to validate raw observations and translate them into these domain facts, map clocks, enforce bounded replay and handle lost acknowledgments and restart under the [execution specification](HYBRID_INTERFACES.md#separate-execution-communication). PC passenger identifiers are internal. No provider object or journal record is a wire message. The current single active visit, same numeric operation and visit counters, mock time grid, horizon and whole-run interruption are host conventions. OD7 and OD9 remain open. No transport, safety policy, hardware activation or combined workload qualification is included.
+
+### Task 10E.1 verification
+
+Before changing the coordinator, the existing hybrid suite passed 1,158 checks on
+`d6f9e6bd8ad903def5dab9566b573c2c2f124db0`. For the example inputs below, each final
+Windows build reproduced the matching baseline CLI standard output byte for byte with
+`--trace`, including event order, decisions, timestamps and final status.
+
+| Scenario | ETD bytes | Nearest bytes | Result for each policy |
+| --- | ---: | ---: | --- |
+| Normal | 6,086 | 6,090 | 5/5 exited, end 36.07 s, total call-to-destination time 55.235 s |
+| Emergency | 2,410 | 2,414 | Interrupted at 0.43 s, 3 released unfinished, 2 unreleased, no complete score |
+
+Both normal runs assigned A and E to MockCar, B and D to Pine and C to Cedar.
+These are fixture outcomes, not a ranking of the algorithms.
+
+The [execution boundary tests](../tests/hybrid_execution_tests.cpp) exercise eight
+cases per policy. They delay acknowledgment and evidence, cancel after acceptance
+alone, inject a provider failure, reject the wrong boot identity or visit, reject
+premature evidence or missing door evidence, and replay a destination batch.
+Delayed completion counts only after delivery and uses occurrence time for scoring.
+Replaying the same facts within the active visit earns no second service credit.
+
+Final Windows CTest results were 33/33 headless and 37/37 with Qt, including
+1,158 existing hybrid checks and all 16 new cases in each build. The initial Qt
+configuration had 36 passing entries. Regenerating CMake registered the new suite
+for the full run. These checks exercise host software only.
+
 ## Reproduce
 
 From the repository root in PowerShell with CMake, Ninja and a C++17 GCC kit on PATH
@@ -12,7 +57,7 @@ From the repository root in PowerShell with CMake, Ninja and a C++17 GCC kit on 
 ```powershell
 cmake -S . -B build/task7-headless -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=g++ -DSMART_ELEVATOR_BUILD_GUI=OFF
 cmake --build build/task7-headless --parallel 4
-ctest --test-dir build/task7-headless -R hybrid_tests --output-on-failure
+ctest --test-dir build/task7-headless -R "^hybrid(_execution)?_tests$" --output-on-failure
 $files = 'examples/hybrid-config.json','config/physical_elevator.mock.json','examples/hybrid-requests.csv'
 $demo = '.\build\task7-headless\simulate_hybrid.exe'
 & $demo @files etd normal --trace
@@ -176,10 +221,9 @@ or exhaustion on a retry with 256 attempts terminates without a score. The latte
 interrupts at 105 ms between frames and preserves the accepted work. Its inhibit command
 does not certify rest. Diagnostics count unreleased originals separately from released
 passengers still awaiting destination completion. The [report](../include/smartelevator/hybrid_run.hpp) exposes the journal, controller
-evidence, batches, outstanding mock plan and registry for inspection. Future GUI work could
-present confirmed state, source, freshness and interrupted work separately from commands.
+evidence, batches, outstanding mock plan and registry for inspection. The [hybrid GUI](HYBRID_GUI.md) presents synthetic execution separately from commands.
 
 All OD1–OD10 and T1–T8 in the [SRS](SRS.md) remain open. In particular this single-process
 clock and stop-on-fault choice do not settle OD7 or OD9. No hybrid remote allocator, controller
 transport, calibration, mechanical retention, physical safety or combined ESP32-S3 feasibility
-has been verified. Task 8 requires separate authorization.
+has been verified. Tasks 10E and 10F remain open.
