@@ -144,3 +144,42 @@ restart history, transport admission, secure peer authentication, independent
 link-loss handling and reconciliation of unresolved work. OD7, OD9, OD10,
 physical budgets and deployment remain open. No hardware readiness follows
 from these tests. Tasks 10E and 10F remain open.
+
+## Task 10E.3 synthetic adapter
+
+The [adapter](../src/synthetic_execution.cpp) implements the [provider interface](../src/hybrid_execution.hpp)
+by specializing MockCar only in the [test target](../tests/synthetic_execution_tests.cpp).
+The application still constructs MockCar directly. The coordinator, controller, allocator,
+passenger registry and evaluator are unchanged.
+
+1. Two session ledgers exchange framed hello and ready messages on a shared synthetic
+   clock. Run, car and profile tag are fixed fixture tokens. The boot, session and
+   profile revision come from MockCar. This is a single synthetic car per run.
+2. The peer validates a submission before forwarding its decoded visit once to
+   MockCar. Acceptance follows controller acceptance. A simulated lost ACK triggers
+   an original-operation query and cached response delivery, never a second dispatch.
+3. The existing controller advances first on every poll. Only MockCar's validated stop
+   and opening facts generate arrival and open frames. Completion references that
+   opening. The adapter withholds the associated passenger batch until the PC ledger
+   confirms it. The coordinator stamps receipt without changing occurrence time.
+4. Revision 1 ends the protocol operation at verified opening. Motion start, transfer,
+   physical exit and closure remain local MockCar facts. The coordinator still waits
+   for closure before the next visit. No passenger IDs cross the codec. An operation
+   completion alone cannot create a passenger event.
+5. The fixture can hold one destination opening for one poll. The mock continues
+   sampling. Overlapping evidence fails closed. A lost opening causes a sequence gap.
+   A changed boot or wrong floor invalidates delivery. Disconnection or a controller
+   fault terminates processing. Cancellation interrupts MockCar first and cancels
+   outstanding protocol work where possible. No recovery is automatic.
+
+The 70 kg passenger, 250 ms evidence window and 10 ms sample period belong to this
+fixture only. The eight-operation session limit remains in effect. No physical
+network, clock synchronization, sensor qualification or deployment is exercised.
+OD7, OD9 and OD10 remain open. Physical motion authorization remains DENIED.
+
+Windows verification passed 35/35 headless and 39/39 Qt. The 24 adapter cases
+cover both policies. For normal and emergency scripts each normal delivery,
+duplicate delivery and lost acceptance run matched the direct MockCar trace.
+Single-trip cases check delayed delivery, missing opening, changed floor, peer
+restart, disconnect and cancellation. Both builds also reproduced all four
+direct CLI traces from 3338c0b25bd26b7552a2a9701baee68f286c0d96 byte for byte.

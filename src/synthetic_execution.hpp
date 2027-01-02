@@ -1,0 +1,44 @@
+#pragma once
+#include "hybrid_car.hpp"
+#include "smartelevator/execution_session.hpp"
+
+namespace smartelevator::hybrid::detail {
+namespace wire = smartelevator::execution;
+
+enum class Delivery { normal, duplicate, lost_ack, delayed_open, lost_open, conflict, disconnect, restart };
+
+// Test-only provider. MockCar remains the sole source of synthetic facts.
+class SyntheticExecution final : public MockCar {
+public:
+    SyntheticExecution(const SimulationConfig&, const physical::mock::Config&, Script, Report&, Delivery);
+    Acknowledgment submit(const physical::Visit&) override;
+    Update poll() override;
+    void interrupt(double now) override;
+    const wire::Session& ledger() const { return pc_; }
+    unsigned dispatches() const { return dispatches_; }
+    unsigned duplicates() const { return duplicates_; }
+
+private:
+    using Id = physical::Id;
+    using Time = physical::Millis;
+    wire::Binding binding_;
+    wire::Session pc_, peer_;
+    Delivery delivery_;
+    Time now_{};
+    Id tx_{}, rx_{}, submission_{};
+    unsigned dispatches_{}, duplicates_{};
+    wire::Command command_{};
+    std::optional<physical::Visit> visit_;
+    struct Deferred {
+        Evidence batch;
+        std::string frame;
+    };
+    std::optional<Deferred> deferred_;
+
+    Id send(wire::Kind, wire::Command = {});
+    std::string emitFrame(wire::Kind, Id reply, wire::Command = {}, Id value = 0, Time occurred = 0);
+    void receive(const std::string&);
+    void finishOpening(const std::string&);
+    Update tick();
+};
+} // namespace smartelevator::hybrid::detail

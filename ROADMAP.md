@@ -38,7 +38,9 @@ For 10C through 10F, keep the inhibited serial diagnostics mode separate from el
 
 **10E.1 software increment published.** The [execution boundary](docs/HYBRID_INTEGRATION.md#task-10e1-execution-boundary) separates visit submission and acknowledgment from evidence. MockCar remains the sole application provider. This work grants no motion authorization. Task 10E still requires integrated ESP32 measurements. Task 10F remains pending with no execution transport implemented.
 
-**10E.2 software increment under review.** The [synthetic execution session](docs/EXECUTION_SESSION.md) validates bounded messages, operation history, ordered observations and inhibited recovery in process. No remote execution provider or network connection is included. Tasks 10E and 10F remain open. Physical motion authorization remains DENIED.
+**10E.2 software increment published.** The [synthetic execution session](docs/EXECUTION_SESSION.md) validates bounded messages, operation history, ordered observations and inhibited recovery in process. No remote execution provider or network connection is included. Tasks 10E and 10F remain open. Physical motion authorization remains DENIED.
+
+**10E.3 software increment under review.** The [synthetic adapter](docs/EXECUTION_SESSION.md#task-10e3-synthetic-adapter) connects both session ledgers to MockCar through the existing execution boundary in host tests only. Tasks 10E and 10F remain open. No physical motion is authorized.
 
 ## Integrated hardware and acceptance
 

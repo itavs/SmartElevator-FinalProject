@@ -28,6 +28,10 @@ See the [Windows Hardware Control Center](docs/HARDWARE_CONTROL.md) for setup, m
 
 ## Available today
 
+The [10E.3 synthetic adapter](docs/EXECUTION_SESSION.md#task-10e3-synthetic-adapter) exercises full hybrid journeys in process.
+Run `ctest --test-dir <build> -R "^synthetic_execution_tests$" --output-on-failure` with tests enabled.
+It adds no application mode.
+
 The [10E.2 execution session](docs/EXECUTION_SESSION.md) is a separate host-only protocol fixture.
 Run `ctest --test-dir <build> -R execution_session_tests --output-on-failure` after building with tests enabled.
 It requires no network connection or hardware.

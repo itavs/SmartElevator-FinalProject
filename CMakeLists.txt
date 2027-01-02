@@ -100,6 +100,13 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/examples/hybrid-config.json
     ${CMAKE_CURRENT_SOURCE_DIR}/config/physical_elevator.mock.json
     ${CMAKE_CURRENT_SOURCE_DIR}/examples/hybrid-requests.csv)
+  add_executable(synthetic_execution_tests tests/synthetic_execution_tests.cpp src/synthetic_execution.cpp)
+  target_include_directories(synthetic_execution_tests PRIVATE src)
+  target_link_libraries(synthetic_execution_tests PRIVATE hybrid_run execution_session request_csv pc_config)
+  add_test(NAME synthetic_execution_tests COMMAND synthetic_execution_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/examples/hybrid-config.json
+    ${CMAKE_CURRENT_SOURCE_DIR}/config/physical_elevator.mock.json
+    ${CMAKE_CURRENT_SOURCE_DIR}/examples/hybrid-requests.csv)
   add_executable(execution_session_tests tests/execution_session_tests.cpp)
   target_link_libraries(execution_session_tests PRIVATE execution_session)
   add_test(NAME execution_session_tests COMMAND execution_session_tests)
