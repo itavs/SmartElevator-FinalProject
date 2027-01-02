@@ -51,6 +51,7 @@ struct ExecutionProvider {
 
 // One provider per run, bound to the report's initially empty execution plan.
 // Inputs are validated by the composition root. Errors follow the host Error convention.
+void validateHybrid(SimulationConfig&);
 void execute(const SimulationConfig&, const std::vector<Request>&, AllocationPolicy,
              double weight, Observer*, ExecutionProvider&, Report&);
 } // namespace smartelevator::hybrid::detail

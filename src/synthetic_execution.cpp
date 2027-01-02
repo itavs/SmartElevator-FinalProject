@@ -41,7 +41,10 @@ std::string SyntheticExecution::emitFrame(Kind k, Id reply, wire::Command c, Id 
 }
 
 void SyntheticExecution::receive(const std::string& bytes) {
-    require(pc_.apply(Sender::peer, bytes, now_) == wire::Result::applied, "Synthetic delivery rejected");
+    const auto result = pc_.apply(Sender::peer, bytes, now_);
+    require(result != wire::Result::identity, "Synthetic session identity mismatch");
+    require(result != wire::Result::sequence, "Synthetic sequence gap");
+    require(result == wire::Result::applied, "Synthetic delivery rejected");
     if (delivery_ == Delivery::duplicate) {
         require(pc_.apply(Sender::peer, bytes, now_) == wire::Result::duplicate, "Repeated delivery applied");
         ++duplicates_;
@@ -160,6 +163,11 @@ Update SyntheticExecution::tick() {
         deliver(kind, bytes);
     }
     return update;
+}
+
+ElevatorDisplay SyntheticExecution::display(double now, View& view) const {
+    view.session = SessionView{pc_.state(), fixtureWindow, pc_.outcomes(), duplicates_};
+    return MockCar::display(now, view);
 }
 
 Update SyntheticExecution::poll() {

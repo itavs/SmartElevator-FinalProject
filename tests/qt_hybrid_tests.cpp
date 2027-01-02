@@ -70,6 +70,77 @@ struct Probe : hybrid::Observer {
 class HybridGuiTests final : public QObject {
     Q_OBJECT
 private slots:
+    void liveSessionCancellation() {
+        Window w;
+        w.script->setCurrentText("Session: normal");
+        w.pace->setCurrentIndex(0);
+        w.start->click();
+        QTRY_VERIFY_WITH_TIMEOUT(w.pane->latest() && w.pane->latest()->fleet.virtual_time_s >= 0.6,5000);
+        const auto live=w.pane->latest();
+        QVERIFY(live->session && live->session->state==execution::State::active);
+        const auto& work=live->session->history.back();
+        QVERIFY(work.stage==execution::Stage::accepted && !work.opening);
+        auto* table=widget<QTreeWidget>(w,"hybridSession");
+        QVERIFY(!table->findItems("Accepted",Qt::MatchExactly,1).isEmpty());
+        widget<QPushButton>(w,"hybridStop")->click();
+        QTRY_VERIFY(!w.pane->running());
+        const auto final=w.pane->latest();
+        QVERIFY(final && final->session && final->session->state==execution::State::inhibited);
+        QVERIFY(final->session->history.back().stage==execution::Stage::cancelled);
+        QVERIFY(!final->fleet.evaluation.total_s && !final->session->history.back().closure);
+        QVERIFY(work.stage==execution::Stage::accepted);
+        QCOMPARE(table->topLevelItem(0)->text(1),"Inhibited");
+    }
+
+    void sessionTelemetry() {
+        Window w;
+        auto* table=widget<QTreeWidget>(w,"hybridSession");
+        auto cell=[&](int line,int column){ return table->topLevelItem(line)->text(column); };
+        auto find=[&](const QString& text) {
+            return !table->findItems(text,Qt::MatchExactly,0).isEmpty();
+        };
+        QCOMPARE(cell(0,1),"Inactive");
+        for (const QString& script : QStringList{"Session: normal","Session: delay exit",
+                 "Session: duplicate","Session: link loss","Session: restart","Normal"}) {
+            w.script->setCurrentText(script);
+            QCOMPARE(w.script->currentText(),script);
+            w.start->click();
+            QTRY_VERIFY_WITH_TIMEOUT(!w.pane->running(),10000);
+            const auto v=w.pane->latest();
+            QVERIFY(v && v->fleet.terminal);
+            if (script=="Normal") {
+                QVERIFY(!v->session);
+                QCOMPARE(table->topLevelItemCount(),1);
+                QCOMPARE(cell(0,1),"Inactive");
+                continue;
+            }
+            QCOMPARE(widget<QTabWidget>(w,"hybridDetails")->currentWidget(),static_cast<QWidget*>(table));
+            QVERIFY(v->session && find("ACK") && find("Boarded") && find("Closure"));
+            const auto& history=v->session->history;
+            const bool failure=script=="Session: link loss" || script=="Session: restart";
+            QCOMPARE(history.size(),failure ? 2u : 4u);
+            QVERIFY(history.front().closure);
+            QVERIFY(!table->findItems("Stale",Qt::MatchContains,2).isEmpty());
+            if (failure) {
+                QCOMPARE(cell(0,1),"Failed");
+                QVERIFY(find("Outstanding") && find("Fault / stop"));
+                QVERIFY(!v->fleet.evaluation.total_s && !history.back().closure);
+                QVERIFY(!table->findItems("Unknown",Qt::MatchExactly,1).isEmpty());
+                QCOMPARE(history.back().transfer.has_value(),script=="Session: restart");
+                QVERIFY(w.status->text().contains(script=="Session: restart" ?
+                        "identity mismatch" : "disconnect"));
+            } else {
+                QCOMPARE(cell(0,1),"Ready");
+                QVERIFY(!find("Fault / stop") && find("Exited"));
+                QVERIFY(v->fleet.evaluation.total_s && qAbs(*v->fleet.evaluation.total_s-55.235)<1e-8);
+                QVERIFY(history.back().transfer && history.back().closure);
+                QCOMPARE(history.back().transfer->received>history.back().transfer->occurred,
+                         script=="Session: delay exit");
+                QCOMPARE(v->session->duplicates>0,script=="Session: duplicate");
+            }
+        }
+    }
+
     void standaloneAndControls() {
         Window w;
         w.mode->setCurrentIndex(0);

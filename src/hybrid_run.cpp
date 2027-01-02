@@ -314,16 +314,20 @@ void detail::execute(const SimulationConfig& cfg, const std::vector<Request>& ro
     if (observer) observer->publish(session.snapshot(true));
 }
 
+void detail::validateHybrid(SimulationConfig& cfg) {
+    auto sort = [](Floors& f){ if (!f.range) std::sort(f.values.begin(), f.values.end()); };
+    sort(cfg.building.floors);
+    for (auto& e : cfg.building.elevators) {
+        sort(e.floors);
+        require(e.id.size() <= 256, "Hybrid elevator ID exceeds 256 bytes");
+    }
+    take(validateConfiguration(cfg));
+}
+
 Result<Report> run(SimulationConfig cfg, const physical::mock::Config& m, const std::vector<Request>& rows,
                    AllocationPolicy policy, Script script, double weight, Observer* observer) {
     try {
-        auto sort = [](Floors& f){ if (!f.range) std::sort(f.values.begin(), f.values.end()); };
-        sort(cfg.building.floors);
-        for (auto& e : cfg.building.elevators) {
-            sort(e.floors);
-            require(e.id.size() <= 256, "Hybrid elevator ID exceeds 256 bytes");
-        }
-        take(validateConfiguration(cfg));
+        detail::validateHybrid(cfg);
         Report report;
         MockCar mock(cfg, m, compatible(cfg,m,weight), script, report);
         detail::execute(cfg, rows, policy, weight, observer, mock, report);

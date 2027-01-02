@@ -3,8 +3,7 @@
 **Host software, synthetic messages only. Physical motion authorization remains DENIED.**
 The [execution specification](HYBRID_INTERFACES.md#separate-execution-communication),
 [architecture](HYBRID_HLD.md) and [requirements](SRS.md) govern this increment.
-The [10E.1 coordinator](HYBRID_INTEGRATION.md#task-10e1-execution-boundary) still selects
-MockCar only. The new library has no actuator, socket, passenger model, journal writer
+The [10E.1 coordinator](HYBRID_INTEGRATION.md#task-10e1-execution-boundary) uses MockCar directly by default. The optional GUI session scripts wrap that same mock. The new library has no actuator, socket, passenger model, journal writer
 or allocation endpoint. Its test peer exercises protocol behavior without simulating a second controller.
 
 ## Synthetic wire revision 2 (Task 10E.4)
@@ -190,7 +189,7 @@ direct CLI traces from 3338c0b25bd26b7552a2a9701baee68f286c0d96 byte for byte.
 
 ## Task 10E.4 execution evidence and recovery
 
-Revision 2 rejects revision 1 frames. Only the host fixture uses this protocol.
+Revision 2 rejects revision 1 frames. Only host tests and opt-in [GUI session scripts](HYBRID_GUI.md#synthetic-session-telemetry) use this protocol.
 Each visit now retains four samples instead of two. No change to the eight records,
 384-byte frame cap, single outstanding operation or one-poll delay buffer was needed.
 The [adapter](../src/synthetic_execution.cpp) takes visit purpose from the current plan

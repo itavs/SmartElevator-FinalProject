@@ -1,5 +1,6 @@
 #pragma once
 #include "gui_snapshot.hpp"
+#include "execution_session.hpp"
 #include "mock_hardware.hpp"
 
 namespace smartelevator::hybrid {
@@ -9,7 +10,14 @@ struct RiderView {
     RequestAttempt attempt;
     bool infeasible;
 };
+struct SessionView {
+    execution::State state;
+    physical::Millis freshness;
+    std::vector<execution::Outcome> history;
+    unsigned duplicates;
+};
 struct View {
+    std::optional<SessionView> session;
     GuiSnapshot fleet{};
     std::string mock_id;
     physical::State state{};

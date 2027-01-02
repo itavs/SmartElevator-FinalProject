@@ -42,7 +42,9 @@ For 10C through 10F, keep the inhibited serial diagnostics mode separate from el
 
 **10E.3 software increment published.** The [synthetic adapter](docs/EXECUTION_SESSION.md#task-10e3-synthetic-adapter) connects both session ledgers to MockCar through the existing execution boundary in host tests only. Tasks 10E and 10F remain open. No physical motion is authorized.
 
-**10E.4 software increment under review.** [Synthetic revision 2](docs/EXECUTION_SESSION.md#task-10e4-execution-evidence-and-recovery) requires correlated transfer and closure evidence. Interrupted visits remain unfinished and recovery stays inhibited. Tasks 10E and 10F and decisions OD7, OD9 and OD10 remain open. Physical motion authorization remains DENIED.
+**10E.4 software increment published.** [Synthetic revision 2](docs/EXECUTION_SESSION.md#task-10e4-execution-evidence-and-recovery) requires correlated transfer and closure evidence. Interrupted visits remain unfinished and recovery stays inhibited. Tasks 10E and 10F and decisions OD7, OD9 and OD10 remain open. Physical motion authorization remains DENIED.
+
+**10E.5 software increment under review.** [Session telemetry](docs/HYBRID_GUI.md#synthetic-session-telemetry) exposes synthetic visit history through the existing hybrid GUI snapshots. No hardware or recovery controls. Tasks 10E and 10F and OD7, OD9 and OD10 remain open. Physical motion remains DENIED.
 
 ## Integrated hardware and acceptance
 

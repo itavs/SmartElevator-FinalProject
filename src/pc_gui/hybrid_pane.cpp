@@ -1,4 +1,6 @@
 #include "hybrid_pane.hpp"
+#include "../synthetic_execution.hpp"
+#include <cmath>
 #include "simulation_worker.hpp"
 #include "smartelevator/hybrid_run.hpp"
 #include <QComboBox>
@@ -70,6 +72,51 @@ void row(QTreeWidget* t, int index, const QStringList& fields) {
         if (item->text(i) != fields[i]) item->setText(i,fields[i]);
     }
 }
+void renderSession(QTreeWidget* table, const hybrid::View& view) {
+    const auto& session = *view.session;
+    const auto& fleet = view.fleet;
+    const auto now = static_cast<Millis>(std::llround(fleet.virtual_time_s * 1000));
+    static const char* states[]{"Fresh","Negotiating","Ready","Active","Cancelling","Recovering","Inhibited","Failed"};
+    static const char* stages[]{"Unknown","Submitted","Received","Accepted","Rejected","Completed","Cancelled"};
+    int i=0;
+    auto put = [&](QString name, QString value, QString detail) {
+        row(table,i++,{name,value,detail});
+    };
+    put("Session",states[unsigned(session.state)],"Motion DENIED");
+    put("Duplicates",QString::number(session.duplicates),"Suppressed");
+    if (session.state == execution::State::failed || view.fault != Reason::none)
+        put("Fault / stop",fault(view.fault),sec(fleet.virtual_time_s)+" "+str(fleet.reason));
+    if (view.heads.size() == fleet.elevators.size()) {
+        for (std::size_t j=0; j<fleet.elevators.size(); ++j)
+            if (fleet.elevators[j].id == view.mock_id && !view.heads[j].empty())
+                put("Outstanding",str(view.heads[j]),"Not complete");
+    }
+    for (auto it=session.history.rbegin(); it!=session.history.rend(); ++it) {
+        const auto& op=*it;
+        const auto& c=op.command;
+        put(QString("Op %1 / visit %2").arg(c.operation).arg(c.visit),
+            QString("%1 floor %2").arg(c.destination?"Exit":"Pickup").arg(c.floor),
+            "Commanded "+ms(op.submitted));
+        const bool accepted = op.stage==execution::Stage::completed || op.stage==execution::Stage::accepted;
+        put("ACK",accepted ? "Accepted" : op.stage==execution::Stage::submitted ? "Unknown" : stages[unsigned(op.stage)],
+            QString("Operation: %1").arg(stages[unsigned(op.stage)]));
+        auto sample = [&](QString name, const std::optional<execution::Sample>& s) {
+            if (!s) { put(name,"Unknown","No evidence"); return; }
+            const auto age=now-s->occurred;
+            put(name,QString("%1 / %2").arg(s->occurred).arg(s->received),
+                QString("%1, age %2").arg(age<=session.freshness ? "Fresh" : "Stale").arg(ms(age)));
+        };
+        put("Evidence","Observed / received","As of snapshot");
+        sample("Arrival",op.arrival);
+        sample("Opening",op.opening);
+        sample(!op.transfer ? "Transfer" : op.transfer->value==1 ? "Boarded" :
+               op.transfer->value==2 ? "Exited" : "Pickup failed",op.transfer);
+        sample("Closure",op.closure);
+        put("Confirmed",op.stage==execution::Stage::completed ? "Visit complete" : "Incomplete",
+            "Synthetic only");
+    }
+    while (table->topLevelItemCount()>i) delete table->takeTopLevelItem(i);
+}
 } // namespace
 
 // A single, joined producer owns this run. Only the newest immutable view crosses threads.
@@ -78,6 +125,7 @@ public:
     std::array<QString,3> paths;
     AllocationPolicy policy{};
     hybrid::Script script{};
+    std::optional<hybrid::detail::Delivery> delivery;
     double speed = 1;
     QString error;
     std::fenv_t environment{};
@@ -121,9 +169,18 @@ private:
         const auto profile = mock::parseMock(bytes.toStdString());
         if (data.originals.empty()) { error="Select a CSV with at least one passenger"; return; }
         origin_ = refresh_ = Clock::now();
+        if (delivery) {
+            auto cfg = data.config;
+            hybrid::detail::validateHybrid(cfg);
+            hybrid::Report report;
+            hybrid::detail::SyntheticExecution provider(cfg,profile,script,report,*delivery);
+            hybrid::detail::execute(cfg,data.originals,policy,70,this,provider,report);
+            return;
+        }
         auto result = hybrid::run(data.config,profile,data.originals,policy,script,70,this);
         if (auto* e = std::get_if<Error>(&result)) error=str(e->message);
-    } catch (const std::exception& e) { error=QString::fromUtf8(e.what()); }
+    } catch (const Error& e) { error=str(e.message); }
+      catch (const std::exception& e) { error=QString::fromUtf8(e.what()); }
 };
 
 HybridPane::HybridPane(QWidget* parent) : QWidget(parent) {
@@ -162,6 +219,12 @@ HybridPane::HybridPane(QWidget* parent) : QWidget(parent) {
     line->addWidget(label("Mock script"));
     script_=combo("hybridScript",{"Normal","Emergency","Link loss","Missing position","Stale position",
                                   "Contradictory position","Duplicate confirmation","Missing exit","Invalid position"});
+    using D = hybrid::detail::Delivery;
+    script_->addItem("Session: normal",int(D::normal));
+    script_->addItem("Session: delay exit",int(D::delayed_exit));
+    script_->addItem("Session: duplicate",int(D::duplicate));
+    script_->addItem("Session: link loss",int(D::disconnect_exit));
+    script_->addItem("Session: restart",int(D::restart_close));
     line->addStretch();
     pace_=combo("hybridPace",{"1x","4x","20x","Unpaced"});
     pace_->setCurrentIndex(1);
@@ -235,6 +298,8 @@ HybridPane::HybridPane(QWidget* parent) : QWidget(parent) {
     riders_=table("hybridRiders",{"Original","Attempt","Route","Car","Lifecycle"});
     riders_->header()->setStretchLastSection(true);
     tabs->addTab(riders_,"Passengers");
+    session_=table("hybridSession",{"Synthetic v2","State / value","Evidence (ms)"});
+    tabs->addTab(session_,"Session");
     main->addWidget(tabs);
     main->setSizes({730,470});
     layout->addWidget(main,1);
@@ -285,7 +350,8 @@ void HybridPane::controls(bool busy) {
 void HybridPane::clear() {
     latest_.reset();
     building_->clear();
-    for (auto* tableView : {sensors_,riders_,visits_}) tableView->clear();
+    for (auto* tableView : {sensors_,riders_,visits_,session_}) tableView->clear();
+    row(session_,0,{"Session","Inactive","Select a Session script"});
     for (auto* value : values_) value->setText("—");
     heading_->setText("Hybrid fleet   /   Two virtual cars + one mock");
     decision_->setText("Waiting for an allocation");
@@ -311,7 +377,10 @@ void HybridPane::start() {
     using S = hybrid::Script;
     constexpr S scripts[]{S::normal,S::emergency,S::link_loss,S::missing,S::stale,S::contradictory,S::duplicate,S::missing_exit,S::invalid_position};
     constexpr double speeds[]{1,4,20,0};
-    job_->script = scripts[script_->currentIndex()];
+    if (script_->currentData().isValid()) {
+        job_->delivery = static_cast<hybrid::detail::Delivery>(script_->currentData().toInt());
+        findChild<QTabWidget*>("hybridDetails")->setCurrentWidget(session_);
+    } else job_->script = scripts[script_->currentIndex()];
     job_->speed = speeds[pace_->currentIndex()];
     controls(true);
     status("Validating building, synthetic profile and requests…");
@@ -351,6 +420,7 @@ void HybridPane::poll() {
 void HybridPane::render() {
     const auto& v = *latest_;
     const auto& g = v.fleet;
+    if (v.session) renderSession(session_,v);
     const auto& s = v.current;
     const auto& e = g.evaluation;
     const bool failed = v.fault != Reason::none;

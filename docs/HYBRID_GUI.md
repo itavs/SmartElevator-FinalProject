@@ -188,3 +188,35 @@ need an authorized source, trusted acquisition and receipt clocks, freshness and
 rules, calibration and independently verified protection. No physical safety, mechanical
 retention or combined ESP32-S3 feasibility claim follows from synthetic execution.
 Task 9 awaits explicit authorization.
+
+## Synthetic session telemetry
+
+In Hybrid Mock, select a **Session:** entry in **Mock script**, then **Start run**.
+The read-only **Session** tab opens automatically. Use 1x for live inspection or
+Unpaced for the terminal snapshot. Original scripts report Inactive on this tab.
+
+- **normal** shows command target, ACK, operation stage and confirmed visits.
+  Arrival, opening, transfer and closure show occurrence / receipt in virtual
+  milliseconds. Age is snapshot time minus occurrence. Fresh means within the
+  synthetic 250 ms window. Historical evidence can become stale without undoing
+  a confirmed visit. Unknown means no sample. ACK alone grants no service credit.
+- **delay exit** separates occurrence from delivery by one poll. **duplicate**
+  counts suppressed frames. The ledger retains up to eight operations, newest
+  first. Capacity exhaustion fails closed without eviction.
+- **link loss** interrupts exit delivery. **restart** changes boot identity at
+  closure. Inspect the outstanding plan head, retained samples and terminal
+  fault alongside Visits and Passengers. Missing closure keeps the run incomplete
+  even after confirmed exit. Stop cancels a simulation, never commands hardware.
+
+Snapshots preserve the current run's bounded history even when frames are
+coalesced. The first terminal failure ends processing. Reset, input changes and
+a new run clear the previous view. There is no persistent log, automatic recovery,
+live hardware input or motion authorization. Intermediate ACK stages can occur
+between frames. No physical timing or safety conclusion follows.
+
+### Task 10E.5 manual verification
+
+The operator confirmed that all three visual smoke tests passed in the Windows
+hybrid GUI: **Session: normal**, **Session: link loss** and **Session: restart**.
+These checks covered the synthetic Session tab only. They provide no hardware
+or physical communication evidence.

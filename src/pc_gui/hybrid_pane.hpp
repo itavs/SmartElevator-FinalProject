@@ -38,6 +38,6 @@ private:
     BuildingView* building_;
     QLabel *status_, *heading_, *decision_, *reason_;
     std::array<QLabel*,7> values_{};
-    QTreeWidget *sensors_, *riders_, *visits_;
+    QTreeWidget *sensors_, *riders_, *visits_, *session_;
 };
 } // namespace smartelevator

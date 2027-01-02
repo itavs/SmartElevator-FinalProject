@@ -75,6 +75,7 @@ public:
     State state() const { return state_; }
     const Outcome* find(Id operation) const;
     std::size_t size() const { return used_; }
+    std::vector<Outcome> outcomes() const { return {history_.begin(), history_.begin() + used_}; }
     bool awaitingStatus() const { return query_ != 0; }
 
 private:

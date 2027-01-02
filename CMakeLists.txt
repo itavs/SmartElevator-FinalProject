@@ -235,11 +235,11 @@ if(SMART_ELEVATOR_BUILD_GUI)
   endif()
   find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
   add_library(elevator_gui_lib src/pc_gui/simulation_worker.cpp src/pc_gui/simulation_worker.hpp src/pc_gui/building_view.cpp src/pc_gui/main_window.cpp
-    src/pc_gui/hybrid_pane.cpp src/pc_gui/hybrid_pane.hpp
+    src/pc_gui/hybrid_pane.cpp src/pc_gui/hybrid_pane.hpp src/synthetic_execution.cpp
     src/pc_gui/trace_window.cpp src/pc_gui/trace_window.hpp)
   set_target_properties(elevator_gui_lib PROPERTIES AUTOMOC ON)
   target_include_directories(elevator_gui_lib PUBLIC src/pc_gui)
-  target_link_libraries(elevator_gui_lib PUBLIC hybrid_run pc_run pc_config request_generator request_csv remote_allocation Qt6::Widgets Qt6::Network)
+  target_link_libraries(elevator_gui_lib PRIVATE execution_session PUBLIC hybrid_run pc_run pc_config request_generator request_csv remote_allocation Qt6::Widgets Qt6::Network)
   add_executable(elevator_gui WIN32 src/pc_gui/main.cpp)
   target_link_libraries(elevator_gui PRIVATE elevator_gui_lib)
   if(BUILD_TESTING)
