@@ -190,3 +190,34 @@ per wrapper frame, excluding callees. The SDK include_next warning persists.
 The deterministic host test passed with a scripted clock and synthetic queue
 samples, including status preservation, duplicate and failure counts, saturation
 of admission capacity and clock regression. No device or network was used.
+
+## Task 10E.9 execution channel
+
+Add `-D SMART_ELEVATOR_CHECK_CHANNEL=ON` to the 10E.8 configuration with both
+metrics and adapters enabled. Build only execution_readiness. No firmware mode
+links this [channel](main/execution_channel.hpp). Keep a separate stream per
+execution endpoint, never multiplexed with allocation. Only framing is shared.
+[Protocol v2](../docs/EXECUTION_SESSION.md) validates both directions, including
+binding, ACK order, evidence correlation and the eight-record history.
+
+One communication owner calls receive with a borrowed byte view, retaining the
+suffix for another turn. Each call handles at most one frame (384 bytes including
+the prefix). The fixed buffer rejects invalid lengths before payload allocation.
+The existing codec still uses transient heap. No blocking I/O, task, actuator or
+controller callback runs here. Monitor counters cover frames passed to Session,
+excluding partial input and invalid lengths. Outbound validation precedes
+delivery and does not prove receipt. Disconnect on EOF or failed delivery.
+
+Poll even during silence using the same monotonic fixture clock as send and
+receive. Only applied inbound frames refresh the receive timeout. Link traffic
+cannot extend active command expiry. Late polls, clock regression, invalid
+frames and disconnects close the stream and retain unfinished records in RAM.
+Explicit restart with a valid new binding permits inhibited inspection only.
+No replay, automatic recovery, authentication or persistent restart storage.
+
+The [host harness](../tests/execution_channel_tests.cpp) passed alongside the
+session suite. It scripts PC and peer traffic, fragmented and joined frames,
+ACKs, duplicate suppression, transfer and closure, invalid input, faults,
+timeouts and interrupted work. ESP-IDF 5.5.6 compiled the ESP32-S3 static
+archive. Live TCP, scheduling guarantees, runtime memory and physical behavior
+remain untested. Fixture timeouts are not physical limits. Motion remains DENIED.

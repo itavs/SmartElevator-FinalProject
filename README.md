@@ -28,6 +28,10 @@ See the [Windows Hardware Control Center](docs/HARDWARE_CONTROL.md) for setup, m
 
 ## Available today
 
+[Execution channel](esp32/README.md#task-10e9-execution-channel) connects two synthetic endpoints in memory.
+Build execution_channel_tests and execution_session_tests, then run
+`ctest --test-dir <build> -R "^execution_(channel|session)_tests$" --output-on-failure`.
+
 [Readiness metrics](esp32/README.md#task-10e8-readiness-metrics) are opt-in and compile-only on ESP32-S3.
 The host check is `ctest --test-dir <build> -R "^readiness_metrics_tests$" --output-on-failure` after building the target.
 

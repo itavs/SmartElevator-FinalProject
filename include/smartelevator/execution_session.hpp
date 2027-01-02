@@ -76,6 +76,11 @@ public:
     const Outcome* find(Id operation) const;
     std::size_t size() const { return used_; }
     std::vector<Outcome> outcomes() const { return {history_.begin(), history_.begin() + used_}; }
+    std::optional<Millis> activeExpiry() const {
+        if (used_ && (state_ == State::active || state_ == State::cancelling))
+            return history_[used_ - 1].command.expiry;
+        return {};
+    }
     bool awaitingStatus() const { return query_ != 0; }
 
 private:

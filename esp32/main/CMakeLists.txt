@@ -38,6 +38,12 @@ target_compile_options(execution_readiness PRIVATE -Wall -Wextra -Wpedantic -std
     -fstack-usage -fdump-lang-class)
 
 # Optional compile-only bindings. Never add these objects to COMPONENT_LIB.
+if(SMART_ELEVATOR_CHECK_CHANNEL)
+    if(NOT SMART_ELEVATOR_CHECK_METRICS)
+        message(FATAL_ERROR "Execution channel requires SMART_ELEVATOR_CHECK_METRICS=ON")
+    endif()
+    target_sources(execution_readiness PRIVATE execution_channel.cpp)
+endif()
 if(SMART_ELEVATOR_CHECK_METRICS)
     if(NOT SMART_ELEVATOR_CHECK_ADAPTERS)
         message(FATAL_ERROR "Readiness metrics require SMART_ELEVATOR_CHECK_ADAPTERS=ON")
